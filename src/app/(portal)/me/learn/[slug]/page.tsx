@@ -12,7 +12,6 @@ import { fmtDate } from "@/lib/format";
 import { courseKindLabel, lessonKindLabel, lessonsLabel, levelLabel, minutesLabel } from "@/lib/learn/labels";
 import { courseForExpert, publishedCourseTitle } from "@/lib/server/learn";
 import { CourseArtPanel } from "@/components/portal/learn/course-art";
-import { ProgressBar } from "@/components/portal/learn/course-card";
 import { LessonPanel } from "@/components/portal/learn/lesson-view";
 import { PortalEmpty, PortalSectionTitle } from "@/components/portal/page";
 import { Badge } from "@/components/ui/badge";
@@ -89,14 +88,11 @@ export default async function CoursePage({ params, searchParams }: { params: Par
           {course.summary ? <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{course.summary}</p> : null}
         </div>
         {total ? (
-          <div className="max-w-md space-y-2">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-muted-foreground">{finished ? "All lessons done" : done ? "Your progress" : "Not started yet"}</span>
-              <span className="tabular text-foreground">
-                {done} of {total} done
-              </span>
-            </div>
-            <ProgressBar done={done} total={total} />
+          <div className="max-w-2xl space-y-3">
+            <p className="text-[13px] text-muted-foreground">
+              {finished ? "All lessons done" : done ? "Your progress" : "Not started yet"} · <span className="tabular text-foreground">{done} of {total} done</span>
+            </p>
+            <LessonSteps lessons={lessons} currentId={current?.id ?? null} base={base} />
           </div>
         ) : null}
       </header>
@@ -155,5 +151,46 @@ export default async function CoursePage({ params, searchParams }: { params: Par
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * The course's progress as steps (28 Nov 2026, Prashant: a progressive indicator, not a bar): one numbered
+ * circle per lesson on a line, ticked when done, ringed for the open lesson; the line fills up to the last
+ * finished step. Each step opens its lesson.
+ */
+function LessonSteps({ lessons, currentId, base }: { lessons: { id: string; title: string; kind: string; done: boolean }[]; currentId: string | null; base: string }) {
+  return (
+    <ol className="flex w-full items-start" aria-label="Course progress">
+      {lessons.map((l, i) => {
+        const on = l.id === currentId;
+        const last = i === lessons.length - 1;
+        return (
+          <li key={l.id} className={cn("relative flex", last ? "w-14 shrink-0" : "flex-1")}>
+            {!last ? <span className={cn("absolute top-3.5 left-[42px] -right-[14px] h-0.5 -translate-y-1/2", l.done ? "bg-primary" : "bg-border")} aria-hidden /> : null}
+            <Link
+              href={`${base}?lesson=${l.id}#lesson`}
+              title={l.title}
+              aria-current={on ? "step" : undefined}
+              className="relative z-10 flex w-14 flex-col items-center gap-1.5"
+            >
+              <span
+                className={cn(
+                  "tabular grid h-7 w-7 place-items-center rounded-full border text-[12px] transition-colors",
+                  l.done ? "border-primary bg-primary text-primary-foreground" : on ? "border-primary bg-background text-primary ring-4 ring-primary/15" : "border-border bg-background text-muted-foreground",
+                )}
+              >
+                {l.done ? <Check className="h-3.5 w-3.5" weight="bold" aria-hidden /> : i + 1}
+              </span>
+              <span className={cn("text-[11px] leading-tight", on ? "font-medium text-foreground" : "text-muted-foreground")}>{lessonKindLabel(l.kind)}</span>
+              <span className="sr-only">
+                {l.title}
+                {l.done ? " (done)" : on ? " (current)" : ""}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
