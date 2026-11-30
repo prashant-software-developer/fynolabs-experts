@@ -443,3 +443,69 @@
 .recharts-surface {
   outline: none !important;
 }
+
+/* PageLoader (src/components/ui/spinner.tsx, 1 Dec 2026): orbiting dots, a bobbing mark, a sliding bar, changing lines. */
+@keyframes loader-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes loader-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.06);
+  }
+}
+@keyframes loader-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+@keyframes loader-lines {
+  0%,
+  22% {
+    transform: translateY(0);
+  }
+  25%,
+  47% {
+    transform: translateY(-1.25rem);
+  }
+  50%,
+  72% {
+    transform: translateY(-2.5rem);
+  }
+  75%,
+  100% {
+    transform: translateY(-3.75rem);
+  }
+}
+.loader-orbit {
+  animation: loader-orbit 1.4s linear infinite;
+}
+.loader-orbit-slow {
+  animation: loader-orbit 2.6s linear infinite reverse;
+}
+.loader-bob {
+  animation: loader-bob 1.4s ease-in-out infinite;
+}
+.loader-bar {
+  animation: loader-bar 1.2s ease-in-out infinite;
+}
+.loader-lines {
+  animation: loader-lines 6s steps(1, end) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-orbit,
+  .loader-orbit-slow,
+  .loader-bob,
+  .loader-bar,
+  .loader-lines {
+    animation: none;
+  }
+}

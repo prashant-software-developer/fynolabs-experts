@@ -108,9 +108,8 @@ function settingsLinks(access: NavAccess): NavLink[] {
 }
 
 /**
- * GHL-style modules (27 Nov 2026, Prashant): about ten modules on the left, each one icon and a name;
- * a module's pages are tabs along the top of the page (ModuleTabs), so new pages never grow the sidebar.
- * The sidebar link opens the module's first page the person may see.
+ * Modules (27 Nov 2026, Prashant): about ten modules on the left, each one icon and a name. Since
+ * 1 Dec 2026 a module's pages open under it in the sidebar (ModuleItem), not as tabs along the top.
  */
 type Module = { label: string; icon: LucideIcon; links: NavLink[]; bottom?: boolean };
 
@@ -215,80 +214,92 @@ function current(path: string, access: NavAccess): { group: string; module: Modu
   return best;
 }
 
-function ModuleLink({ m, on, onNavigate }: { m: Module; on: boolean; onNavigate?: () => void }) {
+const ROW = "flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors";
+
+/**
+ * One module in the sidebar (1 Dec 2026, Prashant: pages in the sidebar, not as tabs on top).
+ * A one-page module is a plain link. A module with several pages opens and closes; its pages sit
+ * under it, indented on a thin line, and the current page is highlighted. The current module is open.
+ */
+function ModuleItem({ m, on, page, open, onToggle, onNavigate }: { m: Module; on: boolean; page: string | null; open: boolean; onToggle: () => void; onNavigate?: () => void }) {
+  const icon = <m.icon weight={on ? "fill" : "regular"} className={cn("h-[18px] w-[18px] shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />;
+  if (m.links.length === 1) {
+    return (
+      <Link
+        href={m.links[0].href}
+        onClick={onNavigate}
+        aria-current={on ? "page" : undefined}
+        className={cn(ROW, on ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground")}
+      >
+        {icon}
+        {m.label}
+      </Link>
+    );
+  }
+  const id = `nav-${m.label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
-    <Link
-      href={m.links[0].href}
-      onClick={onNavigate}
-      aria-current={on ? "page" : undefined}
-      className={cn(
-        "relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors",
-        on ? "bg-sidebar-accent font-medium text-foreground before:absolute before:inset-y-2 before:-left-3 before:w-0.5 before:rounded-full before:bg-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground",
-      )}
-    >
-      <m.icon weight={on ? "fill" : "regular"} className={cn("h-[18px] w-[18px] shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />
-      {m.label}
-    </Link>
+    <>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={cn(ROW, "text-left", on ? "font-medium text-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        {icon}
+        <span className="flex-1">{m.label}</span>
+        <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+      </button>
+      {open ? (
+        <ul id={id} className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-sidebar-border pl-2.5">
+          {m.links.map((l) => {
+            const here = page === l.href;
+            return (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  onClick={onNavigate}
+                  aria-current={here ? "page" : undefined}
+                  className={cn("flex h-8 items-center rounded-md px-3 text-[13px] transition-colors", here ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}
+                >
+                  {l.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </>
   );
 }
 
-function NavGroups({ path, access, onNavigate }: { path: string; access: NavAccess; onNavigate?: () => void }) {
-  const active = current(path, access)?.group;
-  const modules = groupsFor(access);
+/** Which modules are open: the current one always, plus any the person opened (kept while they move around). */
+function useOpenModules(active: string | undefined) {
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (active) setOpened((o) => (o[active] ? o : { ...o, [active]: true }));
+  }, [active]);
+  const toggle = useCallback((label: string) => setOpened((o) => ({ ...o, [label]: !o[label] })), []);
+  return { opened, toggle };
+}
+
+function ModuleList({ path, access, bottom, onNavigate }: { path: string; access: NavAccess; bottom: boolean; onNavigate?: () => void }) {
+  const hit = current(path, access);
+  const active = hit?.group;
+  const { opened, toggle } = useOpenModules(active);
   return (
     <ul className="space-y-0.5">
-      {modules
-        .filter((m) => !m.bottom)
+      {groupsFor(access)
+        .filter((m) => Boolean(m.bottom) === bottom)
         .map((m) => (
           <li key={m.label}>
-            <ModuleLink m={m} on={active === m.label} onNavigate={onNavigate} />
+            <ModuleItem m={m} on={active === m.label} page={active === m.label ? (hit?.link.href ?? null) : null} open={opened[m.label] ?? active === m.label} onToggle={() => toggle(m.label)} onNavigate={onNavigate} />
           </li>
         ))}
     </ul>
   );
 }
 
-function BottomModules({ path, access, onNavigate }: { path: string; access: NavAccess; onNavigate?: () => void }) {
-  const active = current(path, access)?.group;
-  return (
-    <>
-      {groupsFor(access)
-        .filter((m) => m.bottom)
-        .map((m) => (
-          <ModuleLink key={m.label} m={m} on={active === m.label} onNavigate={onNavigate} />
-        ))}
-    </>
-  );
+function NavGroups({ path, access, onNavigate }: { path: string; access: NavAccess; onNavigate?: () => void }) {
+  return <ModuleList path={path} access={access} bottom={false} onNavigate={onNavigate} />;
 }
 
-/** The top bar's left side: the module's name, then its pages as tabs (one-page modules show only the name). */
-export function ModuleTabs({ access }: { access: NavAccess }) {
-  const path = usePathname();
-  const hit = current(path, access);
-  if (!hit) return null;
-  const { module: m, link } = hit;
-  return (
-    <div className="flex h-14 min-w-0 items-stretch gap-6 lg:max-xl:gap-4">
-      <span className="flex shrink-0 items-center text-[15px] font-medium text-foreground">{m.label}</span>
-      {m.links.length > 1 ? (
-        <nav aria-label={`${m.label} pages`} className="-mb-px flex min-w-0 items-stretch gap-5 overflow-x-auto lg:max-xl:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {m.links.map((l) => {
-            const on = l.href === link.href;
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                aria-current={on ? "page" : undefined}
-                className={cn("flex shrink-0 items-center border-b-2 text-sm whitespace-nowrap transition-colors", on ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </nav>
-      ) : null}
-    </div>
-  );
+function BottomModules({ path, access, onNavigate }: { path: string; access: NavAccess; onNavigate?: () => void }) {
+  return <ModuleList path={path} access={access} bottom onNavigate={onNavigate} />;
 }
 
 /** The FynoLabs mark, wordmark and the app's name. */
@@ -367,17 +378,17 @@ export const openSearch = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 /** The search field in the top bar: opens the palette (so does Ctrl K / ⌘K anywhere in the admin). */
 export function SearchButton() {
-  // A field from 768px; just the icon from 1024 to 1279px, where the module tabs share the top bar.
+  // A field from 768px; just the icon on phones.
   return (
     <button
       type="button"
       onClick={openSearch}
       aria-label="Search (Ctrl K)"
-      className="inline-flex h-9 items-center gap-2 rounded-lg border-input text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:w-9 max-md:justify-center md:w-64 md:border md:bg-canvas md:px-3 md:hover:border-foreground/25 md:hover:bg-background lg:max-xl:w-9 lg:max-xl:justify-center lg:max-xl:border-0 lg:max-xl:bg-transparent lg:max-xl:px-0"
+      className="inline-flex h-9 items-center gap-2 rounded-lg border-input text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:w-9 max-md:justify-center md:w-64 md:border md:bg-canvas md:px-3 md:hover:border-foreground/25 md:hover:bg-background"
     >
       <Search className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="hidden flex-1 text-left md:inline lg:max-xl:hidden">Search…</span>
-      <kbd className="hidden rounded border border-border bg-secondary px-1.5 text-[11px] leading-5 text-muted-foreground md:inline lg:max-xl:hidden">Ctrl K</kbd>
+      <span className="hidden flex-1 text-left md:inline">Search…</span>
+      <kbd className="hidden rounded border border-border bg-secondary px-1.5 text-[11px] leading-5 text-muted-foreground md:inline">Ctrl K</kbd>
     </button>
   );
 }

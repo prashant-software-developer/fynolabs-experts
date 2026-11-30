@@ -1,6 +1,9 @@
 // The one loader of the app (27 Nov 2026, Prashant: loaders weren't consistent, and sat at the top).
-// A thin ring in the current text colour: Spinner inside buttons while they save, PageLoader centred in
-// the page area while a page loads (every loading.tsx uses it). Pure CSS, so it works on the server.
+// Spinner: a thin ring in the current text colour, inside buttons while they save.
+// PageLoader (1 Dec 2026, Prashant: "center gamified loader"): centred in the page area while a page
+// loads (every loading.tsx uses it): the FynoLabs mark with a dot orbiting it, a sliding bar and a short
+// line that changes every few seconds. Pure CSS (keyframes in globals.css), so it works on the server;
+// it stands still for people who ask for less motion.
 import { cn } from "./cn";
 
 export function Spinner({ className, label }: { className?: string; label?: string }) {
@@ -14,12 +17,36 @@ export function Spinner({ className, label }: { className?: string; label?: stri
   );
 }
 
-/** Centred in the space a page would fill, with a quiet line under it. */
-export function PageLoader({ label = "Loading", className }: { label?: string; className?: string }) {
+const LINES = ["Warming up", "Lining up the experts", "Checking the paperwork", "Almost there"];
+
+/** Centred in the space a page would fill: the orbiting mark, a bar and a changing line. */
+export function PageLoader({ label = "Loading", lines = LINES, className }: { label?: string; lines?: string[]; className?: string }) {
+  const steps = lines.slice(0, 4);
   return (
-    <div className={cn("flex min-h-[60vh] w-full flex-col items-center justify-center gap-3 text-muted-foreground", className)}>
-      <Spinner className="h-6 w-6 text-primary" label={label} />
-      <span className="text-[13px]">{label}…</span>
+    <div role="status" aria-label={label} className={cn("flex min-h-[calc(100dvh-12rem)] w-full flex-col items-center justify-center gap-5 text-muted-foreground", className)}>
+      <div className="relative grid h-20 w-20 place-items-center" aria-hidden>
+        <span className="absolute inset-0 rounded-full border border-primary/15" />
+        <span className="loader-orbit absolute inset-0">
+          <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-primary shadow-[0_0_0_4px_rgb(32_95_243/0.12)]" />
+        </span>
+        <span className="loader-orbit-slow absolute inset-3">
+          <span className="absolute -bottom-0.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-primary/50" />
+        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/fynolabs-mark.svg" alt="" width={28} height={28} className="loader-bob h-7 w-7" />
+      </div>
+      <div className="h-1 w-40 overflow-hidden rounded-full bg-border/70" aria-hidden>
+        <span className="loader-bar block h-full w-1/3 rounded-full bg-primary" />
+      </div>
+      <div className="h-5 overflow-hidden text-center text-[13px]" aria-hidden>
+        <div className="loader-lines">
+          {steps.map((l) => (
+            <p key={l} className="h-5 leading-5">
+              {l}…
+            </p>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
