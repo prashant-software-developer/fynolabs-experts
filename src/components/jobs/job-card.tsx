@@ -5,11 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { JobMeta } from "./public-job";
 import { skillLabel } from "./skill-label";
 
-/** One row on the job board. */
+/** One role on the portal's Jobs page (/me/jobs); it opens inside the portal, at /me/jobs/<slug>. */
 export function JobCard({ job }: { job: PublicJob }) {
   return (
     <li>
-      <Link href={`/jobs/${job.slug}`} className="group block rounded-md border border-border bg-card px-5 py-5 transition-colors hover:border-foreground/20 hover:bg-secondary/30 sm:px-6">
+      <Link href={`/me/jobs/${job.slug}`} className="group block rounded-md border border-border bg-card px-5 py-5 transition-colors hover:border-foreground/20 hover:bg-secondary/30 sm:px-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
