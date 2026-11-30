@@ -21,9 +21,9 @@ export function ProgressBar({ done, total, className }: { done: number; total: n
   );
 }
 
-/** The cards, as many per row as fit (one on phones). */
+/** The cards: two big ones per row from tablet width (30 Nov 2026, Prashant), one on phones. */
 export function CardGrid({ children }: { children: ReactNode }) {
-  return <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{children}</ul>;
+  return <ul className="grid gap-6 md:grid-cols-2">{children}</ul>;
 }
 
 export function courseHref(c: Pick<CardData, "slug" | "nextLessonId">) {
@@ -37,8 +37,8 @@ export function CourseCard({ c }: { c: CardData }) {
   const facts = [lessonsLabel(c.lessons), minutesLabel(c.minutes)].filter(Boolean).join(" · ");
   const body = (
     <article className={cn("flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors", !c.comingSoon && "group-hover:border-primary/40")}>
-      <CourseArtPanel art={c.art} className={cn("aspect-[12/7] border-b border-border", c.comingSoon && "opacity-60")} />
-      <div className="flex flex-1 flex-col gap-2.5 px-5 pt-4 pb-5">
+      <CourseArtPanel art={c.art} className={cn("aspect-[16/7] border-b border-border", c.comingSoon && "opacity-60")} />
+      <div className="flex flex-1 flex-col gap-3 px-6 pt-5 pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="outline" className="font-normal">
             {levelLabel(c.level)}
@@ -46,9 +46,9 @@ export function CourseCard({ c }: { c: CardData }) {
           {c.kind !== "course" ? <span className="eyebrow text-muted-foreground">{courseKindLabel(c.kind)}</span> : null}
           {finished ? <Badge tone="success">Completed</Badge> : null}
         </div>
-        <h3 className="text-[17px] leading-snug text-foreground transition-colors group-hover:text-primary">{c.title}</h3>
-        {c.summary ? <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{c.summary}</p> : null}
-        <div className="mt-auto space-y-3 pt-3">
+        <h3 className="text-xl leading-snug text-foreground transition-colors group-hover:text-primary">{c.title}</h3>
+        {c.summary ? <p className="line-clamp-3 text-[15px] leading-relaxed text-muted-foreground">{c.summary}</p> : null}
+        <div className="mt-auto space-y-3 pt-4">
           {started ? <ProgressBar done={c.done} total={c.lessons} /> : null}
           <div className="flex items-center justify-between gap-3">
             <span className="tabular text-[13px] text-muted-foreground">{started ? `${c.done} of ${c.lessons} done` : facts}</span>
