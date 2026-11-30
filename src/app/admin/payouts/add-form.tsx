@@ -65,7 +65,7 @@ export function AddPayoutForm({ expertId, placements, defaultPlacement, today }:
         <Textarea id="notes" name="notes" rows={2} maxLength={1000} defaultValue={v("notes")} />
       </Field>
       <button type="submit" disabled={pending} className={buttonClass("primary", "md")}>
-        {pending ? "Adding..." : "Add payout"}
+        {pending ? "Adding…" : "Add payout"}
       </button>
     </form>
   );

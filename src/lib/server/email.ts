@@ -4,6 +4,8 @@
 // Automated tests and local smoke tests use HUB_TEST_MAIL (memory, or file:<path>); production
 // builds compile that path out.
 
+import { normalizeEmail } from "@/lib/normalize";
+
 export type MailConfig =
   | { kind: "resend"; apiKey: string; from: string }
   | { kind: "smtp"; host: string; port: number; secure: boolean; user: string | null; pass: string | null; from: string }
@@ -67,6 +69,10 @@ async function smtpTransport(cfg: Extract<MailConfig, { kind: "smtp" }>): Promis
 }
 
 export async function sendEmail(msg: Mail): Promise<SendResult> {
+  // One plain address per message, always (30 Nov 2026): nodemailer 8's address parser has known issues
+  // with comments and long address lists (GHSA-2x7j-588g-ccc2, GHSA-cc9r-2j5m-2m83), and next-auth pins
+  // nodemailer to 8 for now, so nothing with brackets, commas or quotes ever reaches it.
+  if (!normalizeEmail(msg.to)) return { sent: false, reason: "That email address isn't valid, so nothing was sent." };
   const cfg = mailConfig();
   if (!cfg) return { sent: false, reason: "Email isn't set up (Resend or SMTP, plus EMAIL_FROM), so nothing was sent." };
   try {

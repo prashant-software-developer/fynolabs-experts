@@ -14,7 +14,16 @@ export const metadata = { title: "New job" };
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  if (!can(user.role, "jobs.manage")) return <NoAccess what="Creating jobs" role={ROLE_LABELS[user.role]} />;
+  if (!can(user.role, "jobs.manage")) {
+    return (
+      <>
+        <PageHeader title="New job" back={{ href: "/admin/jobs", label: "Jobs" }} />
+        <Section flush>
+          <NoAccess what="Creating jobs" role={ROLE_LABELS[user.role]} />
+        </Section>
+      </>
+    );
+  }
   const db = await getDb();
   const reqId = one(sp.requirement);
   const fromReq = reqId ? await getRequirement(db, reqId) : null;

@@ -1,9 +1,37 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { databaseConfigured } from "@/db/env";
+import { contactEmail, siteName } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Database not set up", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Back soon", robots: { index: false, follow: false } };
 
-/** Shown instead of the whole app (by the middleware, with status 503) while DATABASE_URL is empty. */
+/**
+ * Shown instead of the whole app (by the middleware, with status 503) while DATABASE_URL is empty.
+ * The setup steps are for a developer's computer only: the public site never shows them.
+ */
 export default function DatabaseNotSetUpPage() {
+  if (process.env.NODE_ENV === "production") {
+    // Opened by hand while the site works: nothing to see here.
+    if (databaseConfigured()) redirect("/");
+    const email = contactEmail();
+    return (
+      <main className="flex min-h-screen justify-center bg-background px-4 pt-16 pb-16 sm:pt-24">
+        <div className="w-full max-w-md space-y-4 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/fynolabs-mark.svg" alt="" width={40} height={40} className="mx-auto h-10 w-10" />
+          <p className="eyebrow text-primary">{siteName()}</p>
+          <h1 className="text-title text-foreground">We&apos;ll be back soon</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            The site is down for a short while. Try again in a few minutes, or write to{" "}
+            <a href={`mailto:${email}`} className="text-foreground underline-offset-4 hover:underline">
+              {email}
+            </a>
+            .
+          </p>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="flex min-h-screen justify-center bg-background px-4 pt-16 pb-16 sm:pt-24">
       <div className="w-full max-w-lg space-y-8">

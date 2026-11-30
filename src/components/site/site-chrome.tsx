@@ -72,9 +72,9 @@ export function SiteFooter() {
   const email = contactEmail();
   return (
     <footer className="mt-20 border-t border-border bg-sidebar">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-10 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-10 text-[13px] text-foreground/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="space-y-1">
-          <p className="text-foreground/80">{siteName()} connects domain experts with AI training and evaluation work.</p>
+          <p className="text-foreground/85">{siteName()} connects domain experts with AI training and evaluation work.</p>
           <p>
             © {new Date().getFullYear()} {siteName()} ·{" "}
             <a href={`mailto:${email}`} className="hover:text-foreground">

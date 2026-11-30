@@ -2,9 +2,9 @@
 // always gets the same colour), and Person: the avatar with the name beside it (owners, contacts).
 import { cn } from "./cn";
 
-/** "Prashant Kumar Singh" → "PS"; "pavel.podlead@example.com" → "PP"; "Rhea" → "RH". */
+/** "Prashant Kumar Singh" → "PS"; "pavel.podlead@example.com" → "PP"; "Rhea" → "RH"; "Common (team)" → "CT". */
 export function initialsOf(name: string | null | undefined): string {
-  const words = (name ?? "").split("@")[0].split(/[\s._-]+/).filter(Boolean);
+  const words = (name ?? "").split("@")[0].split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!words.length) return "?";
   const pick = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2);
   return pick.toUpperCase();

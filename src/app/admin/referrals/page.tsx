@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plus } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { can, canSeeContact } from "@/lib/auth/permissions";
 import { canOpenSection } from "@/lib/auth/sections";
@@ -41,7 +42,13 @@ export default async function ReferralsPage({ searchParams }: { searchParams: Pr
   const filtered = Boolean(f.q || f.platformId || f.projectId || f.method);
   return (
     <>
-      <PageHeader title="Send referrals" subtitle="Everyone we sent to a platform, project or partner, how, and what came of it." actions={manage ? <ButtonLink href="/admin/send-referrals" variant="primary">New referral</ButtonLink> : null} />
+      <PageHeader title="Send referrals" subtitle="Everyone we sent to a platform, project or partner, how, and what came of it." actions={
+          manage ? (
+            <ButtonLink href="/admin/send-referrals" variant="primary">
+              <Plus className="h-4 w-4" aria-hidden /> New referral
+            </ButtonLink>
+          ) : null
+        } />
       <CountTabs
         label="Referrals"
         tabs={[
@@ -78,7 +85,7 @@ export default async function ReferralsPage({ searchParams }: { searchParams: Pr
         {manage && rows.length ? (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-canvas px-6 py-2.5">
             <span className="text-[13px] text-muted-foreground">With the ticked:</span>
-            <Select form="bulk-ref" name="outcome" defaultValue="" options={REFERRAL_OUTCOMES.map((o) => ({ value: o, label: REFERRAL_OUTCOME_LABELS[o] }))} placeholder="Set outcome..." className="w-auto" aria-label="Outcome" />
+            <Select form="bulk-ref" name="outcome" defaultValue="" options={REFERRAL_OUTCOMES.map((o) => ({ value: o, label: REFERRAL_OUTCOME_LABELS[o] }))} placeholder="Set outcome…" className="w-auto" aria-label="Outcome" />
             <Input form="bulk-ref" name="at" type="date" className="w-auto" aria-label="When (the partner's date)" title="When (the partner's date). Empty: today." />
             <SubmitButton form="bulk-ref" size="sm" variant="secondary" pendingText="Saving…">
               Apply

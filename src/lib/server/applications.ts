@@ -178,7 +178,16 @@ export async function submitApplication(
     }
   } else expertId = person.id;
 
-  if (person) {
+  // A guest can't prove they own the email they typed. When it belongs to someone who has a portal
+  // account, an anonymous form must not fill in their profile, swap their current CV or change their
+  // consent: the answers and files are kept on the application (the team sees them), the record stays
+  // as the expert set it. An explicit "no" to sharing is never turned into "yes" by a form nobody
+  // signed in to.
+  const verifiedOwner = applicant.kind === "expert" && applicant.expertId === expertId;
+  const portalRecord = !verifiedOwner && Boolean(person?.portalJoinedAt);
+  const keepConsent = portalRecord || (!verifiedOwner && person?.cvConsent === "no");
+
+  if (person && !portalRecord) {
     const { patch, filled } = mergeIntoProfile(person, { ...incoming, ...(person.email ? {} : { email }) });
     if (filled.length) {
       await db.update(experts).set({ ...patch, updatedAt: now }).where(eq(experts.id, expertId));
@@ -186,7 +195,8 @@ export async function submitApplication(
     }
   }
 
-  // Files: the CV becomes the current CV (always); other uploads are kept as attachments.
+  // Files: the CV becomes the current CV (except on a portal account's record, see above); other
+  // uploads are kept as attachments.
   for (const f of fields) {
     const file = v.files[f.id];
     if (!file) continue;
@@ -194,13 +204,17 @@ export async function submitApplication(
     const fileId = await storeFile(db, expertId, file, kind);
     v.answers[f.id] = { fileId, filename: file.name.slice(0, 200), size: file.bytes.byteLength };
     if (kind === "cv") {
+      if (portalRecord) {
+        await logActivity(db, { entityType: "expert", entityId: expertId, actor: JOB_FORM_ACTOR, action: "cv_received_unverified", detail: { size: file.bytes.byteLength, jobId: job.id, fileId } });
+        continue;
+      }
       await db.update(experts).set({ cvRef: `upload:${fileId}`, updatedAt: now }).where(eq(experts.id, expertId));
       await logActivity(db, { entityType: "expert", entityId: expertId, actor: JOB_FORM_ACTOR, action: "cv_uploaded", detail: { size: file.bytes.byteLength, jobId: job.id } });
     }
   }
 
   const consented = consentGiven(fields, v.answers);
-  if (consented) {
+  if (consented && !keepConsent) {
     await db.update(experts).set({ cvConsent: "yes", cvConsentAt: now, updatedAt: now }).where(eq(experts.id, expertId));
     await logActivity(db, { entityType: "expert", entityId: expertId, actor: JOB_FORM_ACTOR, action: "cv_consent_recorded", detail: { value: "yes", via: "job_form", jobId: job.id } });
   }
@@ -230,7 +244,7 @@ export async function submitApplication(
     await logActivity(db, { entityType: "application", entityId: applicationId, actor: JOB_FORM_ACTOR, action: "created", detail: { jobId: job.id, expertId, ...(source.ref ? { ref: source.ref } : {}) } });
     await addTimeline(db, { expertId, applicationId, kind: "application", summary: `Applied to ${job.title}`, by: "job-form" });
   }
-  if (consented) await addTimeline(db, { expertId, applicationId, kind: "consent", summary: "Consent to share their profile and CV recorded (job form)", by: "job-form" });
+  if (consented && !keepConsent) await addTimeline(db, { expertId, applicationId, kind: "consent", summary: "Consent to share their profile and CV recorded (job form)", by: "job-form" });
 
   const [after] = await db.select({ portalJoinedAt: experts.portalJoinedAt }).from(experts).where(eq(experts.id, expertId)).limit(1);
   return { ok: true, applicationId, expertId, newExpert, reapplied: Boolean(existing), hasPortalAccount: Boolean(after?.portalJoinedAt) };

@@ -3,7 +3,7 @@ import { BriefcaseBusiness, ChevronDown, ChevronRight, Mail, Send } from "@/comp
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
-import { ago, fmtDate } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { ownApplications } from "@/lib/server/portal";
 import { homeData, type HomeTask } from "@/lib/server/portal-home";
 import { rateText } from "@/lib/server/payouts";
@@ -64,18 +64,22 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "mut
 
 type Project = Awaited<ReturnType<typeof homeData>>["current"][number];
 
+/** The icon square at the start of a row (hidden on phones, where the title needs the room). */
+const TILE = "hidden h-11 w-11 shrink-0 place-items-center rounded-lg sm:grid";
+
 function ProjectRow({ p }: { p: Project }) {
   const s = STATUS[p.status] ?? STATUS.active;
+  const when = p.status === "ended" ? (p.startDate || p.endDate ? `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}` : null) : p.startDate ? `Since ${fmtDate(p.startDate)}` : null;
   return (
     <li className="flex flex-wrap items-center gap-4 px-5 py-4">
-      <span className={p.status === "active" ? "grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground" : "grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-foreground/60"} aria-hidden>
+      <span className={p.status === "active" ? `${TILE} bg-primary text-primary-foreground` : `${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
         <BriefcaseBusiness className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] text-foreground">{p.title}</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">{rateText(p.basis, p.rate, p.currency)}{p.basis === "hourly" ? " · Hourly" : ""}</p>
+        <p className="line-clamp-2 text-[16px] text-foreground sm:truncate">{p.title}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{rateText(p.basis, p.rate, p.currency)}</p>
       </div>
-      <p className="hidden text-sm text-muted-foreground sm:block">Updated {ago(p.updatedAt)}</p>
+      {when ? <p className="hidden text-sm text-muted-foreground sm:block">{when}</p> : null}
       <Badge tone={s.tone}>{s.label}</Badge>
     </li>
   );
@@ -166,17 +170,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-border">
               {h.invites.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-foreground/60" aria-hidden>
+                  <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
                     <Mail className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[16px] text-foreground">{i.title}</p>
+                    <p className="line-clamp-2 text-[16px] text-foreground sm:truncate">{i.title}</p>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       Invited {fmtDate(i.createdAt)}
                       {i.closesOn ? ` · Closes ${fmtDate(i.closesOn)}` : ""}
                     </p>
                   </div>
-                  <Link href={`/jobs/${i.slug}`} className={buttonClass("primary", "sm")}>
+                  <Link href={`/me/jobs/${i.slug}`} className={buttonClass("primary", "sm")}>
                     View and apply
                   </Link>
                 </li>
@@ -194,16 +198,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-border">
               {apps.map((a) => (
                 <li key={a.id}>
-                  <Link href={`/me/applications/${a.id}`} className="group flex flex-wrap items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-foreground/60" aria-hidden>
+                  <Link href={`/me/applications/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
+                    <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
                       <Send className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[16px] text-foreground underline-offset-4 group-hover:underline">{a.title}</span>
+                      <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
                       <span className="mt-0.5 block text-sm text-muted-foreground">Applied {fmtDate(a.createdAt)}</span>
                     </span>
                     <Badge tone={a.status === "hired" ? "success" : a.status === "rejected" || a.status === "withdrawn" ? "muted" : "neutral"}>{a.statusLabel}</Badge>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
               ))}

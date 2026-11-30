@@ -9,6 +9,7 @@ import { AuthCard, AuthFootnote, AuthHeading, OrDivider } from "@/components/aut
 import { SignInForm } from "@/components/auth/forms";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { Notice } from "@/components/ui/feedback";
+import { contactEmail } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
@@ -18,7 +19,7 @@ const OK: Record<string, string> = {
 };
 
 const ERRORS: Record<string, string> = {
-  AccessDenied: "That account couldn't sign in. Use an account with a verified email address, or ask your FynoLabs admin.",
+  AccessDenied: `That account couldn't sign in. Use an account with a verified email address, or write to ${contactEmail()}.`,
   OAuthAccountNotLinked: "Sign in the same way you did last time.",
   Configuration: "Sign-in isn't working right now. Try again in a few minutes.",
 };

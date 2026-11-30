@@ -76,9 +76,9 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                         {s.reqTitle}
                       </Link>
                     </Td>
-                    <Td>{s.partnerName}</Td>
+                    <Td className="min-w-36">{s.partnerName}</Td>
                     <Td className="tabular">{s.sub.score ?? "–"}</Td>
-                    <Td className={can(user.role, "submissions.update", { partnerId: s.partnerId, partnerIds: user.partnerIds }) ? "min-w-96" : undefined}>
+                    <Td className={can(user.role, "submissions.update", { partnerId: s.partnerId, partnerIds: user.partnerIds }) ? "min-w-[26rem]" : undefined}>
                       {can(user.role, "submissions.update", { partnerId: s.partnerId, partnerIds: user.partnerIds }) ? (
                         <SubmissionStatusForm id={s.sub.id} status={s.sub.status} cvConsent={s.cvConsent} expertStatus={s.expertStatus} expertName={s.expertName} partnerNote={s.sub.partnerNote} returnTo={returnTo} />
                       ) : (

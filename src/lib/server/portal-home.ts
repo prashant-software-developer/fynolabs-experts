@@ -7,7 +7,7 @@ import { expertDetails, experts, jobInvites, jobs, partners, placements } from "
 import { partnerNameTerms } from "@/lib/public-copy";
 import { logActivity, type Actor } from "./activity";
 import { coursesInProgress } from "./learn";
-import { completeness, ownCv, ownProfile } from "./portal";
+import { completeness, missingSummary, ownCv, ownProfile } from "./portal";
 import { documentsToSign } from "./portal-documents";
 
 const PORTAL_ACTOR: Actor = { email: "expert-portal", role: "expert" };
@@ -77,13 +77,16 @@ export async function homeData(db: DB, expertId: string) {
   for (const d of docs)
     tasks.push({ key: `doc-${d.ref}`, due: d.dueOn, title: `Sign: ${d.title}`, body: "Read it and sign in the portal. It takes a minute.", href: `/me/documents/${d.ref}`, cta: "Review and sign" });
   if (score && score.percent < 100)
-    tasks.push({ key: "profile", due: null, title: "Complete your profile", body: `${score.percent}% done. Still missing: ${score.missing.map((m) => m.label.toLowerCase()).slice(0, 3).join(", ")}${score.missing.length > 3 ? "…" : ""}.`, href: "/me/profile", cta: "Complete profile" });
+    tasks.push({ key: "profile", due: null, title: "Complete your profile", body: `${score.percent}% done. Still missing: ${missingSummary(score.missing)}.`, href: "/me/profile", cta: "Complete profile" });
   const det = details[0];
   const looking = det?.looking ?? true;
-  if (looking && (!det?.confirmed || now - det.confirmed.getTime() > WEEK))
+  // Only once they have given their hours (a new profile asks for them under "Complete your profile").
+  if (looking && profile?.hoursPerWeek != null && (!det?.confirmed || now - det.confirmed.getTime() > WEEK))
     tasks.push({ key: "checkin", due: null, title: "Weekly availability check-in", body: "Confirm your hours are still right, so we match you to projects you can take.", href: "/me/profile?tab=availability", cta: "Confirm", form: "confirm-availability" });
   for (const c of learning.slice(0, 2)) tasks.push({ key: `learn-${c.slug}`, due: null, title: `Continue: ${c.title}`, body: `${c.done} of ${c.total} done.`, href: `/me/learn/${c.slug}`, cta: "Continue" });
-  const projects = projectRows.map((p) => ({ ...p, title: projectTitleForExpert(p.projectName, p.partnerName) }));
+  // Only what the expert may see: the partner's name and the raw project name (which may contain it)
+  // stay on the server, so no page can pass them on to the browser by mistake.
+  const projects = projectRows.map(({ partnerName, projectName, ...p }) => ({ ...p, title: projectTitleForExpert(projectName, partnerName) }));
   return {
     firstName: (profile?.fullName ?? "").split(/\s+/)[0] || "there",
     tasks,

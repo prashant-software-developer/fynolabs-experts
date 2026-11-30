@@ -3,6 +3,7 @@ import { ArrowRight } from "@/components/icons";
 import type { PublicJob } from "@/lib/jobs-public";
 import { Badge } from "@/components/ui/badge";
 import { JobMeta } from "./public-job";
+import { skillLabel } from "./skill-label";
 
 /** One row on the job board. */
 export function JobCard({ job }: { job: PublicJob }) {
@@ -15,7 +16,7 @@ export function JobCard({ job }: { job: PublicJob }) {
               <span className="eyebrow text-muted-foreground">{job.companyLabel}</span>
               {job.featured ? <Badge tone="info">Featured</Badge> : null}
             </div>
-            <h2 className="text-lg leading-snug font-medium text-foreground group-hover:text-primary">{job.title}</h2>
+            <h3 className="text-lg leading-snug font-medium text-foreground group-hover:text-primary">{job.title}</h3>
             {job.summary ? <p className="line-clamp-2 max-w-3xl text-sm leading-relaxed text-foreground/70">{job.summary}</p> : null}
           </div>
           <ArrowRight className="mt-1 hidden h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary sm:block" aria-hidden />
@@ -25,8 +26,8 @@ export function JobCard({ job }: { job: PublicJob }) {
           {job.skills.length ? (
             <span className="flex flex-wrap gap-1">
               {job.skills.slice(0, 4).map((s) => (
-                <Badge key={s} tone="outline" className="font-normal capitalize">
-                  {s}
+                <Badge key={s} tone="outline" className="font-normal">
+                  {skillLabel(s)}
                 </Badge>
               ))}
               {job.skills.length > 4 ? <span className="self-center text-xs text-muted-foreground">+{job.skills.length - 4}</span> : null}

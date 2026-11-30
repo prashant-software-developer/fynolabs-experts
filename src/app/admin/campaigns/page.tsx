@@ -22,14 +22,14 @@ import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { CountTabs, Email, Facts, MapBadge, PanelBlock, SectionBlocked } from "@/components/talent/bits";
 import { approveCampaignAction, cancelCampaignAction, deleteTemplateAction, saveTemplateAction, sendCampaignAction } from "./actions";
 
-export const metadata = { title: "Send emails" };
+export const metadata = { title: "Campaigns" };
 const TABS = ["campaigns", "templates", "log", "suppressed"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="Send emails" section="referrals" />;
+  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="Campaigns" section="referrals" />;
   const db = await getDb();
   const tab: Tab = (TABS as readonly string[]).includes(one(sp.tab)) ? (one(sp.tab) as Tab) : "campaigns";
   const manage = can(user.role, "campaigns.manage");
@@ -39,7 +39,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        title="Send emails"
+        title="Campaigns"
         subtitle="Bulk emails to experts: prepared as a draft (you see who's skipped and why), approved, then sent with an optional follow-up."
         actions={
           manage ? (

@@ -23,6 +23,8 @@ const VERBS: Record<string, string> = {
   roster_exported: "exported a roster",
   experts_exported: "exported experts",
   placements_exported: "exported placements",
+  accounts_exported: "exported accounts",
+  leads_exported: "exported leads",
   role_changed: "changed role",
   scope_changed: "changed partner scope",
   deactivated: "turned access off",
@@ -91,10 +93,12 @@ function hrefFor(a: Activity): string | null {
 function describe(a: Activity): string {
   const d = (a.detail ?? {}) as Record<string, unknown>;
   const verb = VERBS[a.action] ?? a.action.replace(/_/g, " ");
-  const bits: string[] = [`${ENTITY_LABELS[a.entityType] ?? label(a.entityType)} ${verb}`];
+  // Imports and exports read as what was done ("Imported a CSV"), without an "Import" in front.
+  const head = a.entityType === "import" ? verb.charAt(0).toUpperCase() + verb.slice(1) : `${ENTITY_LABELS[a.entityType] ?? label(a.entityType)} ${verb}`;
+  const bits: string[] = [head];
   if (d.from && d.to) bits.push(`${label(String(d.from))} → ${label(String(d.to))}`);
   else if (d.to) bits.push(label(String(d.to)));
-  if (Array.isArray(d.fields) && d.fields.length) bits.push(`(${(d.fields as string[]).slice(0, 6).join(", ")}${d.fields.length > 6 ? ", ..." : ""})`);
+  if (Array.isArray(d.fields) && d.fields.length) bits.push(`(${(d.fields as string[]).slice(0, 6).join(", ")}${d.fields.length > 6 ? ", …" : ""})`);
   if (typeof d.value === "string") bits.push(label(d.value));
   if (typeof d.created === "number") bits.push(`+${d.created} new, ${d.updated ?? 0} filled`);
   if (d.automatic) bits.push("(automatic)");

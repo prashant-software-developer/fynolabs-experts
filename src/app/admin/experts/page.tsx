@@ -41,7 +41,7 @@ import { CountPill } from "@/components/ui/tabs";
 import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { ColumnPicker } from "@/components/column-picker";
 import { ExpertSummary } from "@/components/expert-summary";
-import { PeopleTabs, SectionBlocked, StageBar } from "@/components/talent/bits";
+import { SectionBlocked, StageBar } from "@/components/talent/bits";
 import { PendingButton, StageForm } from "@/components/talent/client";
 import { addSelectedToRequirement, deleteExpertView, saveExpertView, setExpertStatus, updateExpertView } from "./actions";
 import { bulkExperts, movePipelineStage } from "./talent-actions";
@@ -147,7 +147,6 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
         }
       />
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
-      <PeopleTabs value="profiles" counts={{ profiles: stats.experts }} />
 
       <div className="mb-8">
         <StatGrid>
@@ -390,8 +389,6 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
               pageSize={pageSize}
               total={total}
               hrefFor={(p) => hrefWith("/admin/experts", sp, { page: p, view: null, ok: null, error: null })}
-              sizes={PAGE_SIZES}
-              sizeHref={(s) => hrefWith("/admin/experts", sp, { size: s === 50 ? null : s, page: null, view: null, ok: null, error: null })}
             />
           </>
         )}
@@ -617,7 +614,7 @@ function Board({ columns, sp, canEdit, role, here }: { columns: Awaited<ReturnTy
                     <form action={setExpertStatus} className="shrink-0">
                       <input type="hidden" name="id" value={e.id} />
                       <input type="hidden" name="returnTo" value={here} />
-                      <AutoSubmitSelect name="status" defaultValue={e.status} className="control h-7 w-auto px-2 text-xs" aria-label={`Move ${e.fullName}`}>
+                      <AutoSubmitSelect name="status" defaultValue={e.status} className="control h-7 w-auto pl-2 text-xs" aria-label={`Move ${e.fullName}`}>
                         {EXPERT_STATUSES.map((s) => (
                           <option key={s} value={s}>
                             {label(s)}
@@ -679,8 +676,8 @@ function PipelineBoard({ columns, sp, canPipe, here, today }: { columns: Pipelin
               <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="flex min-w-0 items-center gap-1.5" title="In this stage since">
                   {c.ownerName ? <Avatar name={c.ownerName} size="xs" title={c.ownerName} /> : null}
-                  <span className="truncate">{fmtDate(c.stageChangedAt)}</span>
-                  {c.nextActionDue ? <DueChip due={c.nextActionDue} today={today} /> : null}
+                  {/* The due date when there is one (it matters more); otherwise how long it has been in this stage. Both didn't fit beside the stage picker. */}
+                  {c.nextActionDue ? <DueChip due={c.nextActionDue} today={today} /> : <span className="truncate">{fmtDate(c.stageChangedAt)}</span>}
                 </span>
                 {canPipe ? <StageForm action={movePipelineStage} id={c.id} stage={c.stage} rejectReason={c.rejectReason} returnTo={here} board /> : null}
               </div>

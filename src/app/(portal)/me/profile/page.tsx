@@ -8,10 +8,13 @@ import { CONSENT_TEXT, DEGREE_CHOICES } from "@/lib/forms/field-meta";
 import { one, type SearchParams } from "@/lib/filters";
 import { bytes, fmtDate } from "@/lib/format";
 import { ownPayoutMethod } from "@/lib/server/payouts";
+import { lowerLabel } from "@/lib/server/portal";
 import { profileData, type ProfileData } from "@/lib/server/portal-profile";
 import type { CertificationItem, EducationItem, ExperienceItem, ProjectItem } from "@/db/schema";
 import { PortalCard, PortalHeader, PortalTabs } from "@/components/portal/page";
+import { AvatarPicker } from "@/components/portal/profile/avatar-picker";
 import { ItemList, ProfileSection, SaveRow, Toggle, type Flash } from "@/components/portal/profile/bits";
+import { SectionForm } from "@/components/portal/profile/section-form";
 import { Badge, Chips } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
@@ -20,15 +23,15 @@ import { Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field"
 import { FlashFromParams } from "@/components/ui/feedback";
 import { UPLOAD_HINT } from "@/lib/upload-limit";
 import { requestMyDeletion, setMyConsent } from "../actions";
-import { removeMyAvatar, saveProfileSection, uploadMyAvatar, uploadMyCvFromProfile } from "./actions";
+import { removeMyAvatar, uploadMyAvatar, uploadMyCvFromProfile } from "./actions";
 
 export const metadata = { title: "Profile" };
 
 const TABS = [
   { key: "resume", label: "Resume" },
-  { key: "location", label: "Location & work authorization" },
+  { key: "location", label: "Location & work authorization", short: "Location" },
   { key: "availability", label: "Availability" },
-  { key: "preferences", label: "Work preferences" },
+  { key: "preferences", label: "Work preferences", short: "Preferences" },
   { key: "communications", label: "Communications" },
   { key: "account", label: "Account" },
 ] as const;
@@ -45,15 +48,15 @@ function timeZones(): string[] {
   return list?.length ? list : ["Asia/Kolkata", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles"];
 }
 
-/** The completeness items' onboarding steps, as places on this page. */
-const STEP_HREF: Record<string, string> = {
-  basics: "/me/profile?tab=resume#personal",
-  expertise: "/me/profile?tab=resume#personal",
-  experience: "/me/profile?tab=resume#personal",
-  cv: "/me/profile?tab=resume#cv",
-  availability: "/me/profile?tab=availability",
-  consent: "/me/profile?tab=account#consent",
+/** Where each completeness item is filled in on this page. */
+const ITEM_HREF: Record<string, string> = {
+  Country: "/me/profile?tab=location#location",
+  Skills: "/me/profile?tab=resume#skills",
+  CV: "/me/profile?tab=resume#cv",
+  "Hours per week": "/me/profile?tab=availability#availability",
+  "Sharing consent": "/me/profile?tab=account#consent",
 };
+const itemHref = (label: string) => ITEM_HREF[label] ?? "/me/profile?tab=resume#personal";
 
 const hidden = (section: string) => <input type="hidden" name="section" value={section} />;
 
@@ -88,8 +91,8 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
             Still missing:{" "}
             {d.score.missing.map((m, i) => (
               <span key={m.label}>
-                <Link href={STEP_HREF[m.step] ?? "/me/profile"} className="text-foreground underline-offset-4 hover:underline">
-                  {m.label.toLowerCase()}
+                <Link href={itemHref(m.label)} className="text-foreground underline-offset-4 hover:underline">
+                  {lowerLabel(m.label)}
                 </Link>
                 {i < d.score.missing.length - 1 ? ", " : "."}
               </span>
@@ -107,7 +110,7 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
       </nav>
 
       <ProfileSection id="personal" title="Personal info" description="This is what partners see first. Use your full legal name." flash={flash}>
-        <form action={saveProfileSection} className="space-y-4">
+        <SectionForm className="space-y-4">
           {hidden("personal")}
           <Field label="Full legal name *" htmlFor="fullName">
             <Input id="fullName" name="fullName" defaultValue={p.fullName ?? ""} required autoComplete="name" />
@@ -151,7 +154,7 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
             </Field>
           </FieldRow>
           <SaveRow />
-        </form>
+        </SectionForm>
       </ProfileSection>
 
       <ProfileSection id="cv" title="CV" description="The CV we use when we match you to roles. Uploading a new one replaces it." flash={flash}>
@@ -359,11 +362,11 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
       </ProfileSection>
 
       <ProfileSection id="links" title="Links" description="GitHub, portfolio, Google Scholar, personal site. One per line." flash={flash}>
-        <form action={saveProfileSection} className="space-y-4">
+        <SectionForm className="space-y-4">
           {hidden("links")}
           <Textarea name="links" rows={4} defaultValue={d.links.join("\n")} placeholder={"https://github.com/you\nhttps://your-site.com"} aria-label="Links, one per line" />
           <SaveRow />
-        </form>
+        </SectionForm>
       </ProfileSection>
 
       <ProfileSection id="skills" title="Skills" description="Tools, languages and areas you know well. Separate with commas." flash={flash}>
@@ -372,11 +375,11 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
             <Chips items={p.skills} max={40} />
           </div>
         ) : null}
-        <form action={saveProfileSection} className="space-y-4">
+        <SectionForm className="space-y-4">
           {hidden("skills")}
           <Textarea name="skills" rows={3} defaultValue={(p.skills ?? []).join(", ")} placeholder="e.g. Python, Rust, Docker, linear algebra" aria-label="Skills" />
           <SaveRow />
-        </form>
+        </SectionForm>
       </ProfileSection>
     </div>
   );
@@ -386,8 +389,8 @@ function LocationTab({ d, flash }: { d: ProfileData; flash: Flash }) {
   const p = d.profile;
   const det = d.details;
   return (
-    <ProfileSection id="location" title="Work authorization" description="Where you live and where you'll work from. Some projects can only take people in certain countries." flash={flash}>
-      <form action={saveProfileSection} className="space-y-8">
+    <ProfileSection id="location" title="Location and work authorization" description="Where you live and where you'll work from. Some projects can only take people in certain countries." flash={flash}>
+      <SectionForm className="space-y-8">
         {hidden("location")}
         <div className="space-y-4">
           <h3 className="text-[15px] text-foreground">Where you live</h3>
@@ -446,7 +449,7 @@ function LocationTab({ d, flash }: { d: ProfileData; flash: Flash }) {
           {det.workAuthorizedAt ? <p className="pl-6 text-xs text-muted-foreground">Last confirmed {fmtDate(det.workAuthorizedAt)}</p> : null}
         </div>
         <SaveRow />
-      </form>
+      </SectionForm>
     </ProfileSection>
   );
 }
@@ -466,7 +469,7 @@ function AvailabilityTab({ d, flash, tz }: { d: ProfileData; flash: Flash; tz: s
       flash={flash}
       aside={det.availabilityConfirmedAt ? <p className="text-xs text-muted-foreground">Last updated {fmtDate(det.availabilityConfirmedAt)}</p> : null}
     >
-      <form action={saveProfileSection} className="space-y-8">
+      <SectionForm className="space-y-8">
         {hidden("availability")}
         <FieldRow>
           <Field label="Could start *" htmlFor="startAvailability" hint="How soon you could begin a new project.">
@@ -493,12 +496,13 @@ function AvailabilityTab({ d, flash, tz }: { d: ProfileData; flash: Flash; tz: s
             {WEEKDAYS.map((day) => {
               const slot = hours[day]?.[0];
               return (
-                <li key={day} className="flex flex-wrap items-center gap-3 [&:not(:has(input[type=checkbox]:checked))_select]:opacity-40">
-                  <label className="flex w-36 items-center gap-2.5 text-sm text-foreground">
+                <li key={day} className="flex flex-wrap items-center gap-x-3 gap-y-2 [&:not(:has(input[type=checkbox]:checked))_select]:opacity-40">
+                  <label className="flex w-full items-center gap-2.5 text-sm text-foreground sm:w-36">
                     <input type="checkbox" name={`${day}_on`} defaultChecked={Boolean(slot) || (!det.weeklyHours && !["sat", "sun"].includes(day))} className="h-4 w-4 rounded border-input accent-primary" />
                     {WEEKDAY_LABELS[day]}
                   </label>
-                  <select name={`${day}_from`} defaultValue={slot?.[0] ?? "09:00"} aria-label={`${WEEKDAY_LABELS[day]} from`} className="control h-10 w-32">
+                  <div className="flex flex-1 items-center gap-3 pl-6 sm:flex-none sm:pl-0">
+                  <select name={`${day}_from`} defaultValue={slot?.[0] ?? "09:00"} aria-label={`${WEEKDAY_LABELS[day]} from`} className="control min-w-0 flex-1 sm:w-32 sm:flex-none">
                     {TIMES.map((t) => (
                       <option key={t} value={t}>
                         {timeLabel(t)}
@@ -508,20 +512,21 @@ function AvailabilityTab({ d, flash, tz }: { d: ProfileData; flash: Flash; tz: s
                   <span className="text-muted-foreground" aria-hidden>
                     →
                   </span>
-                  <select name={`${day}_to`} defaultValue={slot?.[1] ?? "17:00"} aria-label={`${WEEKDAY_LABELS[day]} to`} className="control h-10 w-32">
+                  <select name={`${day}_to`} defaultValue={slot?.[1] ?? "17:00"} aria-label={`${WEEKDAY_LABELS[day]} to`} className="control min-w-0 flex-1 sm:w-32 sm:flex-none">
                     {TIMES.map((t) => (
                       <option key={t} value={t}>
                         {timeLabel(t)}
                       </option>
                     ))}
                   </select>
+                  </div>
                 </li>
               );
             })}
           </ul>
         </div>
         <SaveRow />
-      </form>
+      </SectionForm>
     </ProfileSection>
   );
 }
@@ -531,7 +536,7 @@ function PreferencesTab({ d, flash }: { d: ProfileData; flash: Flash }) {
   const others = det.domainInterests.filter((x) => !(DOMAINS as readonly string[]).includes(x));
   return (
     <ProfileSection id="preferences" title="Work preferences" description="What you'd most like to work on. We'll tailor invitations to it." flash={flash}>
-      <form action={saveProfileSection} className="space-y-8">
+      <SectionForm className="space-y-8">
         {hidden("preferences")}
         <fieldset className="space-y-3">
           <legend className="mb-3 text-[15px] text-foreground">Fields you&apos;re interested in</legend>
@@ -562,7 +567,7 @@ function PreferencesTab({ d, flash }: { d: ProfileData; flash: Flash }) {
           </FieldRow>
         </div>
         <SaveRow />
-      </form>
+      </SectionForm>
     </ProfileSection>
   );
 }
@@ -572,7 +577,7 @@ function CommunicationsTab({ d, flash }: { d: ProfileData; flash: Flash }) {
   const yes = (k: keyof typeof c) => c[k] !== false;
   return (
     <ProfileSection id="communications" title="Communications" description="How and when you'd like to hear from us." flash={flash}>
-      <form action={saveProfileSection}>
+      <SectionForm>
         {hidden("communications")}
         <div className="divide-y divide-border">
           <Toggle name="lookingForWork" label="Looking for work" help="Turn off to pause job invitations while you're busy." defaultChecked={d.details.lookingForWork} />
@@ -594,7 +599,7 @@ function CommunicationsTab({ d, flash }: { d: ProfileData; flash: Flash }) {
           <Toggle name="learning" label="New courses on Learn" defaultChecked={yes("learning")} />
         </div>
         <SaveRow />
-      </form>
+      </SectionForm>
     </ProfileSection>
   );
 }
@@ -614,27 +619,26 @@ async function AccountTab({ d, flash, expertId, avatarUrl }: { d: ProfileData; f
               {(p.fullName ?? "?").slice(0, 1).toUpperCase()}
             </span>
           )}
-          <form action={uploadMyAvatar} className="flex flex-wrap items-center gap-3">
-            <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required className="max-w-60 text-sm text-muted-foreground file:mr-3 file:h-9 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:text-sm file:text-foreground hover:file:bg-secondary" />
-            <SubmitButton size="sm" variant="secondary" pendingText="Uploading…">
-              Change picture
-            </SubmitButton>
-          </form>
-          {avatarUrl ? (
-            <form action={removeMyAvatar}>
-              <SubmitButton size="sm" variant="ghost" pendingText="…">
-                Remove
-              </SubmitButton>
+          <div className="flex flex-wrap items-start gap-2">
+            <form action={uploadMyAvatar}>
+              <AvatarPicker hasPicture={Boolean(avatarUrl)} />
             </form>
-          ) : null}
+            {avatarUrl ? (
+              <form action={removeMyAvatar}>
+                <SubmitButton size="sm" variant="ghost" pendingText="Removing…">
+                  Remove
+                </SubmitButton>
+              </form>
+            ) : null}
+          </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">JPG, PNG, GIF or WebP, 2 MB at most (a small square picture works best).</p>
+        <p className="mt-3 text-xs text-muted-foreground">JPG, PNG, GIF or WebP, 2 MB at most. A square picture works best.</p>
       </ProfileSection>
 
       <PortalCard className="divide-y divide-border">
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
           <div className="flex items-start gap-3">
-            <Wallet className="mt-0.5 h-5 w-5 text-muted-foreground" aria-hidden />
+            <Wallet className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <div>
               <p className="text-[15px] text-foreground">Payout method</p>
               <p className="text-sm text-muted-foreground">{method ? `${method.label}${method.handle ? ` · ${method.handle}` : ""}` : "Not set yet"}</p>
@@ -646,7 +650,7 @@ async function AccountTab({ d, flash, expertId, avatarUrl }: { d: ProfileData; f
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
           <div className="flex items-start gap-3">
-            <KeyRound className="mt-0.5 h-5 w-5 text-muted-foreground" aria-hidden />
+            <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <div>
               <p className="text-[15px] text-foreground">Password</p>
               <p className="text-sm text-muted-foreground">Change the password you sign in with.</p>
@@ -658,7 +662,7 @@ async function AccountTab({ d, flash, expertId, avatarUrl }: { d: ProfileData; f
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
           <div className="flex items-start gap-3">
-            <Mail className="mt-0.5 h-5 w-5 text-muted-foreground" aria-hidden />
+            <Mail className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <div>
               <p className="text-[15px] text-foreground">Email</p>
               <p className="text-sm text-muted-foreground">{p.email}. To move your account to a new address, write to hello@fynolabs.si.</p>
@@ -736,7 +740,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <PortalHeader title="Profile" />
       {/* Messages from forms outside a section (consent, deletion) arrive without ?s. */}
       {!flash.s ? <FlashFromParams ok={flash.ok} error={flash.error} /> : null}
-      <PortalTabs label="Profile" tabs={TABS.map((t) => ({ href: t.key === "resume" ? "/me/profile" : `/me/profile?tab=${t.key}`, label: t.label, active: tab === t.key }))} />
+      <PortalTabs label="Profile" tabs={TABS.map((t) => ({ href: t.key === "resume" ? "/me/profile" : `/me/profile?tab=${t.key}`, label: t.label, short: "short" in t ? t.short : undefined, active: tab === t.key }))} />
       {tab === "resume" ? <ResumeTab d={d} flash={flash} /> : null}
       {tab === "location" ? <LocationTab d={d} flash={flash} /> : null}
       {tab === "availability" ? <AvailabilityTab d={d} flash={flash} tz={timeZones()} /> : null}

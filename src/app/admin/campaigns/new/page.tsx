@@ -18,7 +18,7 @@ import { SectionBlocked } from "@/components/talent/bits";
 import { roleLabel } from "@/lib/auth/permissions";
 import { prepareCampaignAction } from "../actions";
 
-export const metadata = { title: "New campaign" };
+export const metadata = { title: "Send emails" };
 const SOURCES = [
   { value: "view", label: "A saved view of Experts" },
   { value: "filters", label: "Experts filters (from the Experts page)" },
@@ -31,11 +31,11 @@ const SOURCES = [
 export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="New campaign" section="referrals" />;
+  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="Send emails" section="referrals" />;
   if (!can(user.role, "campaigns.manage")) {
     return (
       <>
-        <PageHeader title="New campaign" back={{ href: "/admin/campaigns", label: "Send emails" }} />
+        <PageHeader title="Send emails" back={{ href: "/admin/campaigns", label: "Campaigns" }} />
         <Section flush>
           <NoAccess what="Preparing campaigns" role={roleLabel(user.role)} />
         </Section>
@@ -66,7 +66,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   const template = templates.find((t) => t.id === one(sp.templateId));
   return (
     <>
-      <PageHeader title="New campaign" back={{ href: "/admin/campaigns", label: "Send emails" }} subtitle="Nothing is sent yet: you'll see who's skipped, then approve." />
+      <PageHeader title="Send emails" back={{ href: "/admin/campaigns", label: "Campaigns" }} subtitle="A new campaign. Nothing is sent yet: you'll see who's skipped, then approve." />
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
       <Stack>
         <Section title="1. Who" description="Pick the people, then check who gets it. Do-not-contact, unsubscribed and suppressed addresses (and anyone without an email) are always skipped.">

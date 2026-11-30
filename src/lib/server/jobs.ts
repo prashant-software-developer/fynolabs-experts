@@ -130,6 +130,19 @@ export function toFieldDef(f: JobFormField): FieldDef {
   };
 }
 
+/**
+ * Questions that only held answers copied from the old jobs site ("Screening 1 answers (jobs site)").
+ * They never show on a form an applicant sees (30 Nov 2026, Prashant: nothing from the old site on the
+ * public pages): the public job page, the portal's job page and the apply endpoint use applicantFields.
+ * The team still sees the copied answers on the application.
+ */
+export const isOldSiteField = (f: Pick<FieldDef, "label" | "helpText">) => /\(jobs site\)\s*$/i.test(f.label) || /old jobs site/i.test(f.helpText ?? "");
+
+/** The form an applicant fills in: the job's questions without the old jobs site's copied-answer ones. */
+export async function applicantFields(db: DB, jobId: string): Promise<FieldDef[]> {
+  return (await jobFields(db, jobId)).filter((f) => !isOldSiteField(f));
+}
+
 export async function jobFields(db: DB, jobId: string): Promise<FieldDef[]> {
   if (!isUuid(jobId)) return [];
   const rows = await db.select().from(jobFormFields).where(eq(jobFormFields.jobId, jobId)).orderBy(asc(jobFormFields.position), asc(jobFormFields.createdAt));

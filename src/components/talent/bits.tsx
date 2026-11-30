@@ -87,18 +87,6 @@ export function CountTabs({ tabs }: { tabs: { href: string; label: string; activ
   return <Tabs tabs={tabs.map((t) => ({ ...t, count: t.count ?? undefined }))} />;
 }
 
-/** Experts | Groups: the two people lists side by side as tabs. */
-export function PeopleTabs({ value, counts }: { value: "profiles" | "groups"; counts?: { profiles?: number; groups?: number } }) {
-  return (
-    <Tabs
-      tabs={[
-        { href: "/admin/experts", label: "Experts", active: value === "profiles", count: counts?.profiles },
-        { href: "/admin/groups", label: "Groups", active: value === "groups", count: counts?.groups },
-      ]}
-    />
-  );
-}
-
 /** A row of facts in a side panel (a quiet label above each value). */
 export function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (

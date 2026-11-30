@@ -1,10 +1,12 @@
 "use server";
 // Jobs: details, the form builder, sharing, applicants and invites. Admins and recruiters only
-// (jobs.manage / applications.manage); every action checks on the server and is logged.
+// (jobs.manage / applications.manage) who may open the Jobs section (posted-jobs); every action
+// checks on the server and is logged.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { authorize, bounce, isForbidden } from "@/lib/auth/guard";
+import { bounce, isForbidden } from "@/lib/auth/guard";
+import { authorizeIn } from "@/lib/auth/section-guard";
 import { can } from "@/lib/auth/permissions";
 import { isOneOf, JOB_STATUSES } from "@/lib/constants";
 import { parseJobForm, type JobFormValues } from "@/lib/forms/job";
@@ -29,7 +31,7 @@ export async function saveJob(_prev: JobFormState, fd: FormData): Promise<JobFor
   const { values, data, errors } = parseJobForm(fd);
   let user;
   try {
-    user = await authorize("jobs.manage");
+    user = await authorizeIn("posted-jobs", "jobs.manage");
   } catch (e) {
     if (isForbidden(e)) return { values, message: e.message };
     throw e;
@@ -52,7 +54,7 @@ export async function changeFormField(fd: FormData) {
   const jobId = String(fd.get("jobId") ?? "");
   const back = jobPath(isUuid(jobId) ? jobId : "", "form");
   await bounce(back, async () => {
-    const user = await authorize("jobs.manage");
+    const user = await authorizeIn("posted-jobs", "jobs.manage");
     if (!isUuid(jobId)) redirect("/admin/jobs");
     const op = String(fd.get("op") ?? "");
     const id = String(fd.get("fieldId") ?? "");
@@ -81,7 +83,7 @@ export async function saveFormTemplate(fd: FormData) {
   const jobId = String(fd.get("jobId") ?? "");
   const back = jobPath(isUuid(jobId) ? jobId : "", "form");
   await bounce(back, async () => {
-    const user = await authorize("jobs.manage");
+    const user = await authorizeIn("posted-jobs", "jobs.manage");
     if (!isUuid(jobId)) redirect("/admin/jobs");
     const res = await saveTemplate(await getDb(), user, jobId, { name: fd.get("name"), shared: fd.get("shared") === "yes" });
     redirect(msg(back, res.ok ? "ok" : "error", res.ok ? "Saved as a template." : res.reason));
@@ -92,7 +94,7 @@ export async function applyFormTemplate(fd: FormData) {
   const jobId = String(fd.get("jobId") ?? "");
   const back = jobPath(isUuid(jobId) ? jobId : "", "form");
   await bounce(back, async () => {
-    const user = await authorize("jobs.manage");
+    const user = await authorizeIn("posted-jobs", "jobs.manage");
     if (!isUuid(jobId)) redirect("/admin/jobs");
     const res = await applyTemplate(await getDb(), user, jobId, String(fd.get("templateId") ?? ""));
     revalidatePath(`/admin/jobs/${jobId}`);
@@ -106,7 +108,7 @@ export async function setJobSharing(fd: FormData) {
   const returnTo = String(fd.get("returnTo") ?? "") || jobPath(isUuid(id) ? id : "", "share");
   const back = returnTo.startsWith("/admin/") ? returnTo : jobPath(id, "share");
   await bounce(back, async () => {
-    const user = await authorize("jobs.manage");
+    const user = await authorizeIn("posted-jobs", "jobs.manage");
     if (!isUuid(id)) redirect("/admin/jobs");
     const status = String(fd.get("status") ?? "");
     const patch = {
@@ -129,7 +131,7 @@ export async function setApplicantsStatus(fd: FormData) {
   const returnTo = String(fd.get("returnTo") ?? "");
   const back = returnTo.startsWith("/admin/jobs/") ? returnTo : jobPath(jobId, "applicants");
   await bounce(back, async () => {
-    const user = await authorize("applications.manage");
+    const user = await authorizeIn("posted-jobs", "applications.manage");
     if (!isUuid(jobId)) redirect("/admin/jobs");
     const one = String(fd.get("one") ?? "");
     const ids = one ? [one] : fd.getAll("ids").map(String);
@@ -145,7 +147,7 @@ export async function saveApplicantNote(fd: FormData) {
   const returnTo = String(fd.get("returnTo") ?? "");
   const back = returnTo.startsWith("/admin/jobs/") ? returnTo : "/admin/jobs";
   await bounce(back, async () => {
-    const user = await authorize("applications.manage");
+    const user = await authorizeIn("posted-jobs", "applications.manage");
     const res = await saveApplicationNote(await getDb(), user, id, cleanLongText(fd.get("note"), 2000));
     if (!res.ok) redirect(msg(back, "error", res.reason));
     redirect(msg(back, "ok", res.changed ? "Note saved." : "No changes."));
@@ -157,7 +159,7 @@ export async function inviteToJob(fd: FormData) {
   const jobId = String(fd.get("jobId") ?? "");
   const back = jobPath(isUuid(jobId) ? jobId : "", "matches");
   await bounce(back, async () => {
-    const user = await authorize("jobs.manage");
+    const user = await authorizeIn("posted-jobs", "jobs.manage");
     const expertId = String(fd.get("expertId") ?? "");
     if (!isUuid(jobId) || !isUuid(expertId)) redirect(back);
     const db = await getDb();
@@ -189,7 +191,7 @@ export async function shortlistFromJob(fd: FormData) {
   const jobId = String(fd.get("jobId") ?? "");
   const back = jobPath(isUuid(jobId) ? jobId : "", "matches");
   await bounce(back, async () => {
-    const user = await authorize("matching.shortlist");
+    const user = await authorizeIn("posted-jobs", "matching.shortlist");
     const db = await getDb();
     const found = isUuid(jobId) ? await getJob(db, jobId) : null;
     if (!found?.job.requirementId) redirect(msg(back, "error", "This job isn't linked to a requirement."));

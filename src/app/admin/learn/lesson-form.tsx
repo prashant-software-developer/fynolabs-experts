@@ -83,7 +83,7 @@ export function LessonForm({ courseId, lesson, defaultPosition, cancelHref }: { 
       </Field>
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="submit" disabled={pending} className={buttonClass("primary", "md")}>
-          {pending ? "Saving..." : lesson ? "Save lesson" : "Add lesson"}
+          {pending ? "Saving…" : lesson ? "Save lesson" : "Add lesson"}
         </button>
         <Link href={cancelHref} scroll={false} className={buttonClass("secondary", "md")}>
           Cancel

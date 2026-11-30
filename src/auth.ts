@@ -71,7 +71,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
     async signIn({ account, profile, user }) {
       if (account?.type === "credentials") return Boolean(user?.id);
-      const verified = account?.provider === "google" ? profile?.email_verified === true : account?.provider === "linkedin" ? profile?.email_verified !== false : false;
+      // The account is found (or made, team included) by email, so the provider must say it checked
+      // the address: Google and LinkedIn both send email_verified; anything else is refused.
+      const ev = (profile as { email_verified?: unknown } | undefined)?.email_verified;
+      const verified = (account?.provider === "google" || account?.provider === "linkedin") && (ev === true || ev === "true");
       const email = (profile?.email ?? user?.email ?? "").toString();
       if (!verified || !email) return false;
       const { getDb } = await import("@/db/client");

@@ -142,11 +142,17 @@ describe("home", () => {
       { expertId: id, partnerId: p.id, projectName: "Image grading", basis: "hourly", rateToExpert: 30, currency: "USD", status: "ended" },
     ]);
     let h = await homeData(db, id);
+    // No hours given yet: "Complete your profile" asks for them, not the weekly check-in.
+    expect(h.tasks.map((t) => t.key)).not.toContain("checkin");
+    await db.update(experts).set({ hoursPerWeek: 20 }).where(eq(experts.id, id));
+    h = await homeData(db, id);
     expect(h.firstName).toBe("Meera");
     expect(h.tasks.map((t) => t.key)).toEqual(expect.arrayContaining([expect.stringMatching(/^doc-t-/), "profile", "checkin"]));
     expect(h.current.map((x) => x.title)).toEqual(["Rust benchmark"]);
     expect(h.past.map((x) => x.title)).toEqual(["Image grading"]);
     expect(JSON.stringify(h.current.map((x) => x.title))).not.toContain("Acme");
+    // Not just the titles: nothing Home returns names the partner (no partnerName or raw projectName).
+    expect(JSON.stringify(h)).not.toContain("Acme");
     expect((await portalFrame(db, id)).attention.documents).toBe(1);
     await confirmAvailability(db, id);
     h = await homeData(db, id);

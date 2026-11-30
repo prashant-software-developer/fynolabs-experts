@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Search } from "@/components/icons";
+import { CheckCircle2, ChevronRight, Search } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
+import { fmtDate } from "@/lib/format";
 import { toPublicJob } from "@/lib/jobs-public";
 import { listPublicJobs, publicDomains } from "@/lib/server/jobs";
 import { ownApplications } from "@/lib/server/portal";
@@ -21,7 +22,9 @@ export default async function PortalJobsPage({ searchParams }: { searchParams: P
   const domain = one(sp.domain).slice(0, 60);
   const db = await getDb();
   const [rows, domains, apps] = await Promise.all([listPublicJobs(db, { q, domain }), publicDomains(db), ownApplications(db, ctx.expertId)]);
-  const applied = new Set(apps.map((a) => a.slug));
+  // The newest application per role (the list is newest first).
+  const applied = new Map<string, (typeof apps)[number]>();
+  for (const a of apps) if (!applied.has(a.slug)) applied.set(a.slug, a);
   const jobs = rows.map(toPublicJob);
   const filtered = Boolean(q || domain);
   return (
@@ -56,14 +59,30 @@ export default async function PortalJobsPage({ searchParams }: { searchParams: P
       </div>
       {jobs.length ? (
         <div className="space-y-3">
-          {jobs.map((j) => (
-            <div key={j.slug} className="relative">
-              <ul>
-                <JobCard job={j} />
-              </ul>
-              {applied.has(j.slug) ? <span className="pointer-events-none absolute top-4 right-4 rounded-md bg-success-soft px-1.5 py-0.5 text-xs text-success">Applied</span> : null}
-            </div>
-          ))}
+          {jobs.map((j) => {
+            const app = applied.get(j.slug);
+            return (
+              <div key={j.slug}>
+                <ul>
+                  <JobCard job={j} />
+                </ul>
+                {/* Roles already applied to: a strip under the card with where the application stands. */}
+                {app ? (
+                  <Link
+                    href={`/me/applications/${app.id}`}
+                    className="-mt-px flex items-center gap-2 rounded-b-md border border-border bg-success-soft px-5 py-2.5 text-[13px] text-success transition-colors hover:bg-success-soft/70 sm:px-6"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">
+                      Applied {fmtDate(app.createdAt)} · {app.statusLabel}
+                    </span>
+                    <span className="hidden shrink-0 sm:inline">Your application</span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  </Link>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <PortalEmpty title={filtered ? "No roles match that search" : "No open roles right now"} description={filtered ? "Try another skill or field, or clear the search." : "New roles open often. Keep your profile current and we'll invite you when one fits."} />

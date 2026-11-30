@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { ownExpertId } from "@/lib/auth/expert";
 import { checkCvUpload } from "@/lib/server/cv";
-import { isStep, ONBOARDING_STEPS, requestDeletion, saveStep, setOwnConsent, uploadOwnCv, type StepValues } from "@/lib/server/portal";
+import { completeness, isStep, ONBOARDING_STEPS, ownCv, ownProfile, requestDeletion, saveStep, setOwnConsent, uploadOwnCv, type StepValues } from "@/lib/server/portal";
 import { confirmAvailability } from "@/lib/server/portal-home";
 
 export type StepFormState = { errors?: Record<string, string>; values?: StepValues; message?: string };
@@ -29,7 +29,12 @@ export async function saveOnboarding(_prev: StepFormState, fd: FormData): Promis
   revalidatePath("/me");
   const i = ONBOARDING_STEPS.findIndex((s) => s.id === step);
   const next = ONBOARDING_STEPS[i + 1];
-  if (fd.get("then") === "profile" || !next) redirect(msg("/me/profile", "ok", next ? "Saved." : "All steps saved. Your profile is ready for matching."));
+  if (fd.get("then") === "profile" || !next) {
+    if (next) redirect(msg("/me/profile", "ok", "Saved."));
+    const [p, cv] = await Promise.all([ownProfile(db, id), ownCv(db, id)]);
+    const score = p ? completeness(p, Boolean(cv)) : null;
+    redirect(msg("/me/profile", "ok", !score || score.percent === 100 ? "All steps saved. Your profile is ready for matching." : `All steps saved. Your profile is ${score.percent}% complete: add the rest below.`));
+  }
   redirect(`/me/onboarding?step=${next.id}&saved=${step}`);
 }
 
@@ -53,18 +58,21 @@ export async function uploadMyCv(fd: FormData) {
   redirect(msg("/me", "ok", "CV uploaded. It's now the one we use."));
 }
 
+/** Back to a section of Profile → Account, with the answer shown in that section. */
+const toAccount = (section: "consent" | "data", text: string) => `/me/profile?tab=account&s=${section}&ok=${encodeURIComponent(text)}#${section}`;
+
 export async function setMyConsent(fd: FormData) {
   const id = await me();
   const value = String(fd.get("consent") ?? "");
-  if (value !== "yes" && value !== "no") redirect("/me");
+  if (value !== "yes" && value !== "no") redirect("/me/profile?tab=account#consent");
   await setOwnConsent(await getDb(), id, value);
-  revalidatePath("/me");
-  redirect(msg("/me", "ok", value === "yes" ? "Thanks. We may now share your profile and CV with partners for roles you apply to." : "Recorded. We won't share your profile or CV with partners."));
+  revalidatePath("/me", "layout");
+  redirect(toAccount("consent", value === "yes" ? "Thanks. We may now share your profile and CV with partners for roles you apply to." : "Recorded. We won't share your profile or CV with partners."));
 }
 
 export async function requestMyDeletion(fd: FormData) {
   const id = await me();
   const res = await requestDeletion(await getDb(), id, String(fd.get("note") ?? ""));
-  revalidatePath("/me");
-  redirect(msg("/me", "ok", res.created ? "Request received. We will delete your data and confirm by email within 30 days." : "We already have your request and are working on it."));
+  revalidatePath("/me", "layout");
+  redirect(toAccount("data", res.created ? "Request received. We will delete your data and confirm by email within 30 days." : "We already have your request and are working on it."));
 }

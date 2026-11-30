@@ -1,5 +1,28 @@
 import type { NextConfig } from "next";
 
+const dev = process.env.NODE_ENV !== "production";
+
+/**
+ * Content-Security-Policy for every page (a second line of defence: the app already escapes what it
+ * shows). Scripts and styles only from this site (Next.js needs inline ones); pictures from anywhere
+ * on https (company logos); YouTube for Learn videos; forms only to this site and the Google /
+ * LinkedIn sign-in pages; no plugins, no <base>, and no other site may frame a page.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  "media-src 'self' blob: https:",
+  "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.google.com https://www.linkedin.com",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // A second copy (e.g. a local check while Start Expert Hub.bat runs) can build into its own folder.
   distDir: process.env.HUB_DIST_DIR || ".next",
@@ -29,8 +52,14 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           // Share links keep their full address (utm tags) inside the site; other sites get the origin only.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // HTTPS only from the first visit on (browsers ignore it on http://localhost).
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
         ],
       },
+      // The CSP, except on the two things the portal shows in a frame of its own (a document's PDF and
+      // the Learn booklets), which send their own frame-ancestors 'self'.
+      { source: "/((?!api/me/documents/|learn/).*)", headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }] },
       // Learn booklets (public/learn) open inside the portal's lesson page; the later rule wins.
       { source: "/learn/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] },
       // Only the job board and job pages are for search engines.

@@ -7,14 +7,25 @@ import { getAccount, landingFor } from "@/lib/auth/session";
 import { CONSENT_TEXT } from "@/lib/forms/field-meta";
 import { one, type SearchParams } from "@/lib/filters";
 import { emailConfigured } from "@/lib/server/email";
-import { siteName } from "@/lib/site";
+import { siteName, siteUrl } from "@/lib/site";
 import { AuthCard, AuthFootnote, AuthHeading, OrDivider } from "@/components/auth/auth-card";
 import { SignUpForm } from "@/components/auth/forms";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
 
-export const metadata: Metadata = { title: "Join as an expert", robots: { index: true, follow: true } };
+export async function generateMetadata(): Promise<Metadata> {
+  const description = "Create one expert profile: apply to AI training and evaluation roles in a click, follow your applications, and get invited when work fits your skills.";
+  const url = `${await siteUrl()}/join`;
+  return {
+    title: "Join as an expert",
+    description,
+    alternates: { canonical: url },
+    robots: { index: true, follow: true },
+    openGraph: { title: `Join as an expert · ${siteName()}`, description, type: "website", siteName: siteName(), url, images: [{ url: `${await siteUrl()}/opengraph-image`, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 /** Expert sign-up. The email must be confirmed (emailed code) before the account sees any profile. */
 export default async function JoinPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -27,7 +38,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   const signInHref = next ? `/signin?callbackUrl=${encodeURIComponent(next)}` : "/signin";
   return (
     <>
-      <AuthHeading eyebrow={`${siteName()} · Experts`} title="Join as an expert">
+      <AuthHeading title="Join as an expert">
         One profile for every role: apply in a click, follow your applications, and get invited when work fits your skills.
       </AuthHeading>
       <AuthCard>
@@ -49,7 +60,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
             </Link>
           </div>
         )}
-        {methods.length ? (
+        {methods.length || passwords ? (
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             By signing up you agree to how we handle your data in our{" "}
             <Link href="/privacy" className="text-foreground underline-offset-4 hover:underline">

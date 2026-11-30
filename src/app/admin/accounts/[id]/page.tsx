@@ -153,7 +153,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
             ) : null}
           </Prop>
           <Prop label="Location">{c.location}</Prop>
-          <Prop label="On Platforms">
+          <Prop label="On platforms">
             {c.platformId && c.platformName ? (
               <Link href={`/admin/platforms/${c.platformId}`} className="text-primary hover:underline">
                 {c.platformName}

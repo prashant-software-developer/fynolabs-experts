@@ -287,7 +287,7 @@ describe("experts stay out of the admin and in their own data", () => {
     const [other] = await db.select().from(experts).where(eq(experts.email, "asha-example@example.com"));
     const otherBefore = { consent: other.cvConsent, skills: other.skills, name: other.fullName };
     await asExpert("new.expert@example.org", "New Expert");
-    expect(await landing(setMyConsent(form({ id: other.id, expertId: other.id, consent: "no" })))).toMatch(/^\/me\?ok=/);
+    expect(await landing(setMyConsent(form({ id: other.id, expertId: other.id, consent: "no" })))).toMatch(/^\/me\/profile\?tab=account&s=consent&ok=/);
     const res = await landing(saveOnboarding({}, form({ step: "expertise", id: other.id, expertId: other.id, skills: "Rust, Go", headline: "Systems person" })));
     expect(res).toBe("/me/onboarding?step=experience&saved=expertise");
     expect(await landing(requestMyDeletion(form({ expertId: other.id, note: "please" })))).toMatch(/ok=Request received/);

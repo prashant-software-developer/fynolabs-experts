@@ -1,28 +1,62 @@
 import type { Metadata } from "next";
-import { contactEmail, siteName } from "@/lib/site";
+import type { ReactNode } from "react";
+import { contactEmail, siteName, siteUrl } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Privacy" };
+const UPDATED = "30 November 2026";
 
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Privacy",
+    description: `How ${siteName()} keeps, uses and shares the data experts give us, and how to see, change or delete it.`,
+    alternates: { canonical: `${await siteUrl()}/privacy` },
+  };
+}
+
+// Plain facts about what this app does. Anything legal beyond that (the legal entity, retention
+// periods, governing law) is Prashant's call: see the launch audit before adding it here.
 export default function PrivacyPage() {
   const name = siteName();
   const email = contactEmail();
-  const items: [string, string][] = [
-    ["What we keep", "What you give us when you apply or fill in your profile: your name, email, phone, country and city, LinkedIn link, skills, experience, education, availability, your CV and your answers to a job's questions. We never ask for ID numbers, dates of birth or bank details on this site."],
-    ["Why", `To consider you for the roles you apply to, and to invite you to similar work later. ${name} works with AI data partners; we share your profile and CV with a partner only for roles you apply to, and only if you agreed to that on the form or in your profile.`],
-    ["Who sees it", `The ${name} team, with access limited by role. Partners see only the profiles we put forward to them.`],
-    ["Your choices", "Change your profile at any time, turn sharing consent on or off, download a copy of your data from your profile, or ask us to delete it. We confirm deletions within 30 days."],
-    ["Contact", `Write to ${email} with any question about your data.`],
+  const mail = (
+    <a href={`mailto:${email}`} className="text-foreground underline underline-offset-4">
+      {email}
+    </a>
+  );
+  const items: [string, ReactNode][] = [
+    ["Who we are", `${name} connects engineers, scientists and domain experts with AI training and evaluation work. We run this site and the expert profiles on it.`],
+    [
+      "What we keep",
+      <>
+        When you apply: your name, email, phone, country and city, LinkedIn link, skills, experience, education, availability, your CV and your answers to the job&apos;s questions. If you
+        create an account, also what you add to your profile (work history, projects, links, a photo, work preferences, and your address for the agreements you sign), the documents you sign,
+        your course progress and how you&apos;d like to be paid (a UPI ID, or a PayPal or Wise email). We never ask for ID numbers, dates of birth, or bank account or card numbers on this site.
+      </>,
+    ],
+    ["Why", "To consider you for the roles you apply to, to invite you to similar work later and, once you work with us, to run your projects, agreements and payments."],
+    [
+      "Who sees it",
+      `The ${name} team, with access limited by role. We share your profile and CV with an AI data partner only for roles you apply to, and only if you agreed to that on the form or in your profile. Partners see only the profiles we put forward to them. The services that host this site and send our emails handle it for us.`,
+    ],
+    ["Cookies", "Only the cookies needed to keep you signed in. No advertising or tracking cookies."],
+    [
+      "Your choices",
+      <>
+        Change your profile at any time, turn sharing on or off, download a copy of your data from your profile, or ask us to delete your account. We confirm deletions by email within 30
+        days. Records we must keep by law, such as payments, are kept without your details. Applied without an account? Write to {mail} from the email you applied with.
+      </>,
+    ],
+    ["Contact", <>Write to {mail} with any question or request about your data.</>],
   ];
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div className="space-y-3">
         <p className="eyebrow text-primary">{name}</p>
         <h1 className="text-title text-foreground">How we handle your data</h1>
-        <p className="text-sm text-muted-foreground">The short version, in plain words.</p>
+        <p className="text-sm text-muted-foreground">The short version, in plain words. Last updated {UPDATED}.</p>
       </div>
       <dl className="divide-y divide-border rounded-md border border-border bg-card">
         {items.map(([t, d]) => (
-          <div key={t} className="space-y-1.5 px-6 py-5">
+          <div key={t} className="space-y-1.5 px-5 py-5 sm:px-6">
             <dt className="text-[15px] font-medium text-foreground">{t}</dt>
             <dd className="text-sm leading-relaxed text-foreground/75">{d}</dd>
           </div>

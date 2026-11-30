@@ -6,7 +6,6 @@ import { todayIST } from "@/lib/crm/dates";
 import { one, type SearchParams } from "@/lib/filters";
 import { dueText, istDay, ownDocuments } from "@/lib/server/portal-documents";
 import { PortalCard, PortalEmpty, PortalHeader, PortalSectionTitle } from "@/components/portal/page";
-import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { FlashFromParams } from "@/components/ui/feedback";
@@ -30,21 +29,21 @@ function Progress({ done, total }: { done: number; total: number }) {
   );
 }
 
+/** One document: the whole row opens it (the button says what to do there). */
 function Row({ href, title, line, overdue, done }: { href: string; title: string; line: string; overdue?: boolean; done?: boolean }) {
   return (
-    <li className="flex items-center gap-4 px-5 py-4 sm:px-6">
-      <span className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-lg sm:grid", done ? "bg-success-soft text-success" : "bg-secondary text-foreground/70")} aria-hidden>
-        <FileSignature className="h-4 w-4" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <Link href={href} className="block truncate text-[15px] text-foreground hover:text-primary">
-          {title}
-        </Link>
-        <p className={cn("text-[13px]", overdue ? "text-warning" : "text-muted-foreground")}>{line}</p>
-      </div>
-      {done ? <Badge tone="success">Done</Badge> : null}
-      <Link href={href} className={buttonClass("secondary", "sm")}>
-        View
+    <li>
+      <Link href={href} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none sm:px-6">
+        <span className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-lg sm:grid", done ? "bg-success-soft text-success" : "bg-secondary text-foreground/70")} aria-hidden>
+          <FileSignature className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] text-foreground underline-offset-4 group-hover:underline sm:truncate">{title}</span>
+          <span className={cn("block text-[13px]", overdue ? "text-warning" : "text-muted-foreground")}>{line}</span>
+        </span>
+        <span className={cn(buttonClass(done ? "secondary" : "primary", "sm"), "shrink-0")} aria-hidden>
+          {done ? "View" : "Review and sign"}
+        </span>
       </Link>
     </li>
   );

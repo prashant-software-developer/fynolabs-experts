@@ -22,7 +22,16 @@ export function Field({
         {label}
       </label>
       {children}
-      {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {/* `${htmlFor}-msg` lets the control point at its hint or error with aria-describedby. */}
+      {error ? (
+        <p id={htmlFor ? `${htmlFor}-msg` : undefined} className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={htmlFor ? `${htmlFor}-msg` : undefined} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

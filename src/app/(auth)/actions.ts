@@ -90,7 +90,8 @@ export async function signUp(_prev: AuthFormState, fd: FormData): Promise<AuthFo
     { name: values.name, email: values.email, password: str(fd, "password"), password2: str(fd, "password2"), consent: str(fd, "consent"), ip: await requestIp() },
     await links(),
   );
-  if (!res.ok) return { error: res.message, errors: res.errors, values };
+  // The tick stays ticked when something else needs fixing (the form is reset after the answer).
+  if (!res.ok) return { error: res.message, errors: res.errors, values: { ...values, consent: str(fd, "consent") === "yes" ? "yes" : "" } };
   const next = safePath(str(fd, "callbackUrl"));
   redirect(`/verify-email?email=${encodeURIComponent(res.email)}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
 }

@@ -8,7 +8,7 @@ import { one, type SearchParams } from "@/lib/filters";
 import { fmtDate } from "@/lib/format";
 import { prefillFromProfile, type FormValues } from "@/lib/forms/job-fields";
 import { toPublicJob, type PublicState } from "@/lib/jobs-public";
-import { jobFields } from "@/lib/server/jobs";
+import { applicantFields } from "@/lib/server/jobs";
 import { ownApplications, ownCv, ownProfile } from "@/lib/server/portal";
 import { jobForPage } from "@/lib/server/public-jobs";
 import { ApplyForm } from "@/components/jobs/apply-form";
@@ -89,7 +89,7 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
   }
   const { job, state } = found;
   const pub = toPublicJob(job);
-  const [fields, profile, cv, apps] = await Promise.all([jobFields(db, job.id), ownProfile(db, ctx.expertId), ownCv(db, ctx.expertId), ownApplications(db, ctx.expertId)]);
+  const [fields, profile, cv, apps] = await Promise.all([applicantFields(db, job.id), ownProfile(db, ctx.expertId), ownCv(db, ctx.expertId), ownApplications(db, ctx.expertId)]);
 
   // The form starts from the profile; the email is the account's and can't be changed here.
   let values: FormValues = profile ? prefillFromProfile(fields, profile) : {};

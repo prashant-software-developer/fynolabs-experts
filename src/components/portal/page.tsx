@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
+import { TabScroller } from "./tab-scroller";
 
 /** The page title (and an action on the right, e.g. a button). */
 export function PortalHeader({ title, subtitle, action, aside }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; aside?: ReactNode }) {
@@ -39,10 +40,11 @@ export function PortalSectionTitle({ children, action, count, className }: { chi
   );
 }
 
-/** Underlined tabs (links), with an optional count chip; scrolls sideways on phones. */
-export function PortalTabs({ tabs, label = "Sections" }: { tabs: { href: string; label: string; active: boolean; count?: number }[]; label?: string }) {
+/** Underlined tabs (links), with an optional count chip; scrolls sideways on phones (the open tab slides into view, and `short` labels are used there). */
+export function PortalTabs({ tabs, label = "Sections" }: { tabs: { href: string; label: string; short?: string; active: boolean; count?: number }[]; label?: string }) {
   return (
-    <nav className="mb-6 flex gap-7 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={label}>
+    <nav className="relative mb-6 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] sm:gap-7 [&::-webkit-scrollbar]:hidden" aria-label={label}>
+      <TabScroller />
       {tabs.map((t) => (
         <Link
           key={t.href}
@@ -54,7 +56,14 @@ export function PortalTabs({ tabs, label = "Sections" }: { tabs: { href: string;
             t.active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
-          {t.label}
+          {t.short ? (
+            <>
+              <span className="sm:hidden">{t.short}</span>
+              <span className="hidden sm:inline">{t.label}</span>
+            </>
+          ) : (
+            t.label
+          )}
           {t.count ? (
             <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] tabular", t.active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground/70")}>{t.count}</span>
           ) : null}

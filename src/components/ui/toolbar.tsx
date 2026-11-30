@@ -66,7 +66,8 @@ export function Toolbar({
         </Link>
       ) : null}
       </div>
-      {end ? <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-3">{end}</div> : null}
+      {/* max-w-full + min-w-0 (not shrink-0): on a phone the group wraps inside its own line instead of widening the page. */}
+      {end ? <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-3">{end}</div> : null}
     </form>
   );
 }

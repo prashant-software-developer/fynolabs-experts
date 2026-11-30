@@ -11,7 +11,7 @@ import { fmtDate } from "@/lib/format";
 import { prefillFromProfile } from "@/lib/forms/job-fields";
 import { jobPostingJsonLd, toPublicJob } from "@/lib/jobs-public";
 import { markdownToText, renderMarkdown } from "@/lib/markdown";
-import { jobFields } from "@/lib/server/jobs";
+import { applicantFields } from "@/lib/server/jobs";
 import { expertIdFor } from "@/lib/auth/expert";
 import { ownCv, ownProfile } from "@/lib/server/portal";
 import { jobForPage } from "@/lib/server/public-jobs";
@@ -27,7 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const db = await getDb();
   const found = await jobForPage(db, slug, await getAccount());
-  if (!found) return { title: "Job not found", robots: { index: false } };
+  // The "not found" page (noindex) instead of a page titled after nothing.
+  if (!found) notFound();
   const j = toPublicJob(found.job);
   const base = await siteUrl();
   const description = j.summary || markdownToText(j.description, 180) || `${j.title} at ${j.companyLabel}.`;
@@ -38,8 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: `${base}/jobs/${j.slug}` },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: false },
-    openGraph: { title, description, type: "website", siteName: siteName(), url: `${base}/jobs/${j.slug}`, images: [{ url: `${base}/brand/fynolabs-mark.svg` }] },
-    twitter: { card: "summary", title, description },
+    // The share image is ./opengraph-image.tsx (a PNG: LinkedIn, X and WhatsApp don't show SVG).
+    openGraph: { title, description, type: "website", siteName: siteName(), url: `${base}/jobs/${j.slug}` },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -54,7 +56,7 @@ export default async function JobPage({ params, searchParams }: Props) {
   if (!found) notFound();
   const { job, state, preview } = found;
   const pub = toPublicJob(job);
-  const fields = await jobFields(db, job.id);
+  const fields = await applicantFields(db, job.id);
   const base = await siteUrl();
 
   // A signed-in expert: prefill from their profile and file the answers under their account.

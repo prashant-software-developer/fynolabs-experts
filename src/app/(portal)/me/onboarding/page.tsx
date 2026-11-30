@@ -5,6 +5,7 @@ import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
 import { completeness, isStep, ONBOARDING_STEPS, ownCv, ownProfile, type StepId } from "@/lib/server/portal";
 import { OnboardingForm } from "@/components/portal/onboarding-form";
+import { PortalHeader } from "@/components/portal/page";
 import { cn } from "@/components/ui/cn";
 import { Notice } from "@/components/ui/feedback";
 
@@ -46,6 +47,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const saved = one(sp.saved);
   return (
     <div className="space-y-6">
+      <PortalHeader title="Complete your profile" subtitle="Six short steps. Save as you go, or skip a step and finish it later on your profile." />
       <div className="space-y-3">
         <div className="flex items-baseline justify-between gap-4">
           <p className="text-sm text-foreground/80">

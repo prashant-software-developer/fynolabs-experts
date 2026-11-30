@@ -331,7 +331,16 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
           </p>
         )}
       </SideBlock>
-      <SideBlock title="Jobs" action={<Link href={`${base}?tab=pipelines`} className="text-primary hover:underline">{pipes.length ? `All ${pipes.length}` : "Add to a job"}</Link>}>
+      <SideBlock
+        title="Jobs"
+        action={
+          pipes.length || can(user.role, "applications.manage") ? (
+            <Link href={`${base}?tab=pipelines`} className="text-primary hover:underline">
+              {pipes.length ? `All ${pipes.length}` : "Add to a job"}
+            </Link>
+          ) : null
+        }
+      >
         {openPipes.length ? (
           <ul className="space-y-0.5">
             {openPipes.slice(0, 6).map((p) => (
@@ -342,7 +351,16 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
           <p className="text-[13px] text-muted-foreground">Not in any job yet.</p>
         )}
       </SideBlock>
-      <SideBlock title="Documents" action={<Link href={`${base}?tab=documents`} className="text-primary hover:underline">{`${signed} of ${liveDocs} signed`}</Link>}>
+      <SideBlock
+        title="Documents"
+        action={
+          liveDocs ? (
+            <Link href={`${base}?tab=documents`} className="text-primary hover:underline">
+              {`${signed} of ${liveDocs} signed`}
+            </Link>
+          ) : null
+        }
+      >
         {liveDocs ? (
           <ul className="space-y-0.5">
             {docs
@@ -427,7 +445,7 @@ function consentLine(e: ExpertRow): string {
   return "Not asked yet. Not shared with partners until the expert says yes.";
 }
 
-/** "CV consent: Yes" plus a small "Change to..." menu (roles that may edit). */
+/** "CV consent: Yes" plus a small "Change to…" menu (roles that may edit). */
 function ConsentControl({ e, canEdit, returnTo }: { e: ExpertRow; canEdit: boolean; returnTo: string }) {
   return (
     <form action={recordConsent} className="flex flex-wrap items-center gap-2">
@@ -1068,7 +1086,7 @@ async function WorkTab({
             <form action={addSelectedToRequirement} className="flex items-center gap-2">
               <input type="hidden" name="ids" value={id} />
               <input type="hidden" name="returnTo" value={`/admin/experts/${id}?tab=work`} />
-              <Select name="requirementId" defaultValue="" options={options.map((r) => ({ value: r.req.id, label: `${r.req.title} · ${r.partnerName}` }))} placeholder="Add to requirement..." className="w-auto max-w-xs" aria-label="Requirement" />
+              <Select name="requirementId" defaultValue="" options={options.map((r) => ({ value: r.req.id, label: `${r.req.title} · ${r.partnerName}` }))} placeholder="Add to requirement…" className="w-auto max-w-xs" aria-label="Requirement" />
               <SubmitButton size="sm" variant="secondary">
                 Add
               </SubmitButton>

@@ -57,7 +57,7 @@ export function CourseForm({ course, cancelHref, defaultPosition = 0 }: { course
       <Checkbox name="published" label="Published: experts see it under Learn" defaultChecked={typed ? typed.published === "on" : Boolean(course?.published)} />
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="submit" disabled={pending} className={buttonClass("primary", "md")}>
-          {pending ? "Saving..." : course ? "Save changes" : "Add course"}
+          {pending ? "Saving…" : course ? "Save changes" : "Add course"}
         </button>
         {cancelHref ? (
           <Link href={cancelHref} scroll={false} className={buttonClass("secondary", "md")}>

@@ -261,7 +261,7 @@ async function SubmissionsTab({
                   <Td>
                     <StatusBadge value={s.cvConsent} />
                   </Td>
-                  <Td className={canMove ? "min-w-96" : undefined}>
+                  <Td className={canMove ? "min-w-[26rem]" : undefined}>
                     {canMove ? (
                       <SubmissionStatusForm id={s.sub.id} status={s.sub.status} cvConsent={s.cvConsent} expertStatus={s.expertStatus} expertName={s.expertName} partnerNote={s.sub.partnerNote} returnTo={returnTo} />
                     ) : (

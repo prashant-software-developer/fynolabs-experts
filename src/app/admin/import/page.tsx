@@ -40,10 +40,7 @@ export default async function ImportPage() {
           description={`Reads applicants and their latest CV from the jobs site's tables (read only${separate ? ", in the database set as JOBS_DATABASE_URL" : ""}). New people are added; for people already here, only empty fields are filled, so edits made in the hub are never overwritten. ${separate ? "CVs are copied into the hub." : "CVs stay on the jobs site and are streamed when you download them."}`}
         >
           {jobs ? (
-            <>
-              <JobsSyncPanel available={available} />
-              <p className="mt-4 text-[13px] text-muted-foreground/70">Same as running <code>npm run import:jobs</code>.</p>
-            </>
+            <JobsSyncPanel available={available} />
           ) : (
             <p className="text-[13px] text-muted-foreground">Admins run the jobs-site sync. Ask one if new applicants are missing.</p>
           )}
@@ -54,7 +51,7 @@ export default async function ImportPage() {
         >
           <CsvImportPanel />
         </Section>
-        <Section title="Import history">
+        <Section title="Imports and exports">
           <ActivityList items={history} />
         </Section>
       </Stack>

@@ -268,10 +268,10 @@ export function ModuleTabs({ access }: { access: NavAccess }) {
   if (!hit) return null;
   const { module: m, link } = hit;
   return (
-    <div className="flex h-14 min-w-0 items-stretch gap-6">
+    <div className="flex h-14 min-w-0 items-stretch gap-6 lg:max-xl:gap-4">
       <span className="flex shrink-0 items-center text-[15px] font-medium text-foreground">{m.label}</span>
       {m.links.length > 1 ? (
-        <nav aria-label={`${m.label} pages`} className="-mb-px flex min-w-0 items-stretch gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav aria-label={`${m.label} pages`} className="-mb-px flex min-w-0 items-stretch gap-5 overflow-x-auto lg:max-xl:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {m.links.map((l) => {
             const on = l.href === link.href;
             return (
@@ -367,16 +367,17 @@ export const openSearch = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 /** The search field in the top bar: opens the palette (so does Ctrl K / ⌘K anywhere in the admin). */
 export function SearchButton() {
+  // A field from 768px; just the icon from 1024 to 1279px, where the module tabs share the top bar.
   return (
     <button
       type="button"
       onClick={openSearch}
       aria-label="Search (Ctrl K)"
-      className="inline-flex h-9 items-center gap-2 rounded-lg border-input text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:w-9 max-md:justify-center md:w-64 md:border md:bg-canvas md:px-3 md:hover:border-foreground/25 md:hover:bg-background"
+      className="inline-flex h-9 items-center gap-2 rounded-lg border-input text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:w-9 max-md:justify-center md:w-64 md:border md:bg-canvas md:px-3 md:hover:border-foreground/25 md:hover:bg-background lg:max-xl:w-9 lg:max-xl:justify-center lg:max-xl:border-0 lg:max-xl:bg-transparent lg:max-xl:px-0"
     >
       <Search className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="hidden flex-1 text-left md:inline">Search…</span>
-      <kbd className="hidden rounded border border-border bg-secondary px-1.5 text-[11px] leading-5 text-muted-foreground md:inline">Ctrl K</kbd>
+      <span className="hidden flex-1 text-left md:inline lg:max-xl:hidden">Search…</span>
+      <kbd className="hidden rounded border border-border bg-secondary px-1.5 text-[11px] leading-5 text-muted-foreground md:inline lg:max-xl:hidden">Ctrl K</kbd>
     </button>
   );
 }
@@ -620,7 +621,8 @@ export function AccountMenu({ user, access, signOut }: { user: NavUser; access: 
         )}
       >
         <Avatar name={user.name || user.email} size="md" />
-        <span className="hidden max-w-[16rem] truncate md:inline">{user.email}</span>
+        {/* The email only on wide screens: the module tabs need the room (the menu shows it too). */}
+        <span className="hidden max-w-[16rem] truncate 2xl:inline">{user.email}</span>
         <RoleChip role={user.role} />
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>

@@ -244,8 +244,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               pageSize={paged.size}
               total={paged.total}
               hrefFor={(p) => hrefWith("/admin/accounts", sp, { page: p, view: null, ok: null, error: null })}
-              sizes={PAGE_SIZES}
-              sizeHref={(s) => hrefWith("/admin/accounts", sp, { size: s === 50 ? null : s, page: null, view: null, ok: null, error: null })}
             />
           </>
         ) : (

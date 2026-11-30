@@ -277,8 +277,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               pageSize={paged.size}
               total={paged.total}
               hrefFor={(p) => hrefWith("/admin/leads", sp, { page: p, view: null, ok: null, error: null })}
-              sizes={PAGE_SIZES}
-              sizeHref={(s) => hrefWith("/admin/leads", sp, { size: s === 50 ? null : s, page: null, view: null, ok: null, error: null })}
             />
           </>
         ) : all.length ? (

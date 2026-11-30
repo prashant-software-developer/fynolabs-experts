@@ -99,7 +99,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       <span className="text-[13px] text-muted-foreground">Always (bootstrap)</span>
                     </Td>
                     <Td className="text-[13px] text-muted-foreground">Not on the list yet</Td>
-                    <Td className="text-[13px] text-muted-foreground">npm run admin:create</Td>
+                    <Td className="text-[13px] text-muted-foreground">Set on the server</Td>
                   </Tr>
                 ))}
                 {members.map((m) => {

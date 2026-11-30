@@ -6,6 +6,7 @@ import { saveProfileSection } from "@/app/(portal)/me/profile/actions";
 import { PortalCard } from "@/components/portal/page";
 import { Notice } from "@/components/ui/feedback";
 import { SubmitButton } from "@/components/ui/client";
+import { FormSubmit, SectionForm } from "./section-form";
 import { cn } from "@/components/ui/cn";
 
 export type Flash = { s?: string; ok?: string; error?: string };
@@ -49,7 +50,7 @@ export function Toggle({ name, label, help, defaultChecked }: { name: string; la
 export function SaveRow({ children = "Save", pendingText = "Saving…" }: { children?: ReactNode; pendingText?: string }) {
   return (
     <div className="mt-6 flex justify-end">
-      <SubmitButton pendingText={pendingText}>{children}</SubmitButton>
+      <FormSubmit pendingText={pendingText}>{children}</FormSubmit>
     </div>
   );
 }
@@ -61,26 +62,28 @@ export function SaveRow({ children = "Save", pendingText = "Saving…" }: { chil
 export function ItemList<T>({ list, items, addLabel, emptyText, render, fields }: { list: string; items: T[]; addLabel: string; emptyText: string; render: (item: T) => ReactNode; fields: (item: T | null) => ReactNode }) {
   return (
     <div className="space-y-4">
-      <details className="group rounded-lg border border-dashed border-border open:border-solid open:bg-secondary/30">
+      {/* Keyed by the count, so after an add it comes back closed and empty. */}
+      <details key={items.length} className="group rounded-lg border border-dashed border-border open:border-solid open:bg-secondary/30">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm text-primary [&::-webkit-details-marker]:hidden">
           <Plus className="h-4 w-4" aria-hidden /> {addLabel}
         </summary>
-        <form action={saveProfileSection} className="space-y-4 border-t border-border px-4 py-4">
+        <SectionForm className="space-y-4 border-t border-border px-4 py-4">
           <input type="hidden" name="section" value="item" />
           <input type="hidden" name="list" value={list} />
           <input type="hidden" name="index" value="-1" />
           {fields(null)}
           <div className="flex justify-end">
-            <SubmitButton size="sm" pendingText="Adding…">
+            <FormSubmit size="sm" pendingText="Adding…">
               Add
-            </SubmitButton>
+            </FormSubmit>
           </div>
-        </form>
+        </SectionForm>
       </details>
       {items.length ? (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {items.map((item, i) => (
-            <li key={i} className="px-4 py-4">
+            // Keyed by its content too, so after an edit the item comes back closed with the new text.
+            <li key={`${i}:${JSON.stringify(item)}`} className="px-4 py-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">{render(item)}</div>
                 <form action={saveProfileSection}>
@@ -88,7 +91,7 @@ export function ItemList<T>({ list, items, addLabel, emptyText, render, fields }
                   <input type="hidden" name="list" value={list} />
                   <input type="hidden" name="index" value={i} />
                   <input type="hidden" name="remove" value="1" />
-                  <SubmitButton size="sm" variant="ghost" pendingText="…" aria-label="Remove" confirm="Remove this entry?">
+                  <SubmitButton size="sm" variant="ghost" pendingText="Removing…" aria-label="Remove" confirm="Remove this entry?">
                     <Trash2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Remove</span>
                   </SubmitButton>
                 </form>
@@ -97,17 +100,17 @@ export function ItemList<T>({ list, items, addLabel, emptyText, render, fields }
                 <summary className={cn("inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden")}>
                   <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
                 </summary>
-                <form action={saveProfileSection} className="mt-3 space-y-4 rounded-lg bg-secondary/30 p-4">
+                <SectionForm className="mt-3 space-y-4 rounded-lg bg-secondary/30 p-4">
                   <input type="hidden" name="section" value="item" />
                   <input type="hidden" name="list" value={list} />
                   <input type="hidden" name="index" value={i} />
                   {fields(item)}
                   <div className="flex justify-end">
-                    <SubmitButton size="sm" pendingText="Saving…">
+                    <FormSubmit size="sm" pendingText="Saving…">
                       Save
-                    </SubmitButton>
+                    </FormSubmit>
                   </div>
-                </form>
+                </SectionForm>
               </details>
             </li>
           ))}

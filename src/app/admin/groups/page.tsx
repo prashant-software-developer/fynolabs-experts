@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/field";
 import { PageHeader, Section } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
-import { CountTabs, Email, PeopleTabs, SectionBlocked } from "@/components/talent/bits";
+import { CountTabs, Email, SectionBlocked } from "@/components/talent/bits";
 import { newGroup } from "./actions";
 
 export const metadata = { title: "Groups" };
@@ -39,8 +39,8 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        title="Experts"
-        subtitle="Groups: lists of people a referral or an email goes to in one go."
+        title="Groups"
+        subtitle="Lists of people a referral or an email goes to in one go."
         actions={
           manage ? (
             <form action={newGroup} className="flex flex-wrap items-center gap-2">
@@ -53,7 +53,6 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
         }
       />
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
-      <PeopleTabs value="groups" counts={{ groups: all.length }} />
       <CountTabs
         tabs={[
           { href: tab("active"), label: "Active", active: status === "active", count: all.filter((g) => g.status === "active").length },

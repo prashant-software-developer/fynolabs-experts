@@ -236,3 +236,49 @@ describe("a signed-in expert applies", () => {
     expect(a[fields.find((x) => x.mapsTo === "cv")!.id]).toEqual({ fileId: f.id, filename: "mine.pdf", size: 3 });
   });
 });
+
+describe("security: a guest can't take over someone else's record", () => {
+  it("a guest using a portal member's email keeps the files on the application but can't swap their CV or change their consent", async () => {
+    await db.delete(submitAttempts);
+    const [owner] = await db.insert(experts).values({ fullName: "Portal Owner", email: "portal.owner@example.org", portalJoinedAt: new Date(), cvConsent: "no" }).returning();
+    const [f] = await db.insert(expertFiles).values({ expertId: owner.id, kind: "cv", filename: "real.pdf", mime: "application/pdf", size: 3, storage: "upload", data: new Uint8Array([1, 2, 3]) }).returning({ id: expertFiles.id });
+    await db.update(experts).set({ cvRef: `upload:${f.id}` }).where(eq(experts.id, owner.id));
+    const res = await submit({ [key("email")]: "Portal.Owner@example.org", [key("full_name")]: "Not The Owner", [key("linkedin_url")]: "linkedin.com/in/portal-owner-x", [key("cv")]: pdf("fake.pdf", "%PDF-1.4 fake") });
+    expect(res).toMatchObject({ ok: true, expertId: owner.id, newExpert: false, hasPortalAccount: true });
+    const [after] = await db.select().from(experts).where(eq(experts.id, owner.id));
+    expect(after.cvRef).toBe(`upload:${f.id}`);
+    expect(after.cvConsent).toBe("no");
+    expect(after.fullName).toBe("Portal Owner");
+    expect(after.linkedinUrl).toBeNull();
+    expect(after.country).toBeNull();
+    // The uploaded file is still kept and linked from the application, for the team to look at.
+    const [app] = await db.select().from(applications).where(and(eq(applications.expertId, owner.id), eq(applications.jobId, job.id)));
+    const cvAnswer = (app.answers as Record<string, { fileId: string; filename: string }>)[fields.find((x) => x.mapsTo === "cv")!.id];
+    expect(cvAnswer.filename).toBe("fake.pdf");
+    expect(cvAnswer.fileId).not.toBe(f.id);
+    const log = rowsOf<{ action: string }>(await db.execute(sql`select action from hub.activity where entity_id = ${owner.id}`)).map((l) => l.action);
+    expect(log).toContain("cv_received_unverified");
+    expect(log).not.toContain("cv_consent_recorded");
+  });
+
+  it("a guest form never turns an explicit 'no' to sharing into 'yes' (no portal account either)", async () => {
+    await db.delete(submitAttempts);
+    const [p] = await db.insert(experts).values({ fullName: "Said No", email: "said.no@example.org", cvConsent: "no" }).returning();
+    const res = await submit({ [key("email")]: "said.no@example.org", [key("linkedin_url")]: "linkedin.com/in/said-no-x" });
+    expect(res).toMatchObject({ ok: true, expertId: p.id });
+    const [after] = await db.select().from(experts).where(eq(experts.id, p.id));
+    expect(after.cvConsent).toBe("no");
+    // Without a portal account the newest CV still becomes the current one (as before).
+    expect(after.cvRef).toMatch(/^upload:/);
+  });
+
+  it("the signed-in owner can still change both", async () => {
+    await db.delete(submitAttempts);
+    const [me] = await db.insert(experts).values({ fullName: "Owner Signed", email: "owner.signed@example.org", portalJoinedAt: new Date(), cvConsent: "no" }).returning();
+    const res = await submit({ [key("email")]: "owner.signed@example.org", [key("cv")]: pdf("mine-new.pdf", "%PDF-1.4 mine") }, { applicant: { kind: "expert", email: "owner.signed@example.org", expertId: me.id } });
+    expect(res).toMatchObject({ ok: true, expertId: me.id });
+    const [after] = await db.select().from(experts).where(eq(experts.id, me.id));
+    expect(after.cvConsent).toBe("yes");
+    expect((await getFileRow(db, after.cvRef!.slice(7)))?.filename).toBe("mine-new.pdf");
+  });
+});

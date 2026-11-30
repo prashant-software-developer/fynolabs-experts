@@ -107,7 +107,7 @@ export function RequirementForm({
                 value={v.partnerId === "new" && !allowNewPartner ? "" : v.partnerId}
                 onChange={(e) => set("partnerId", e.target.value)}
                 options={[...partners.map((p) => ({ value: p.id, label: p.name })), ...(allowNewPartner ? [{ value: "new", label: "+ New partner..." }] : [])]}
-                placeholder="Choose..."
+                placeholder="Choose…"
               />
             </Field>
             {allowNewPartner && (v.partnerId === "new" || (!v.partnerId && !partners.length)) ? (
@@ -169,7 +169,7 @@ export function RequirementForm({
             <Field label="Allowed countries" htmlFor="countriesAllowed" hint="Empty = anywhere. Comma-separated.">
               <Input id="countriesAllowed" name="countriesAllowed" value={v.countriesAllowed} onChange={(e) => set("countriesAllowed", e.target.value)} placeholder="United States" />
             </Field>
-            <Field label="Blocked countries / US states" htmlFor="countriesBlocked" hint="US states as US-CA, US-CT...">
+            <Field label="Blocked countries / US states" htmlFor="countriesBlocked" hint="US states as US-CA, US-CT…">
               <Input id="countriesBlocked" name="countriesBlocked" value={v.countriesBlocked} onChange={(e) => set("countriesBlocked", e.target.value)} placeholder="US-CA, US-CT" />
             </Field>
           </FieldRow>
@@ -192,7 +192,7 @@ export function RequirementForm({
 
         <div className="flex items-center gap-3 border-t border-border pt-6">
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving..." : id ? "Save changes" : "Save and find matches"}
+            {pending ? "Saving…" : id ? "Save changes" : "Save and find matches"}
           </Button>
           <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
             Cancel

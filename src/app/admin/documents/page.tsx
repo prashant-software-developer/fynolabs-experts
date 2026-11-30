@@ -76,14 +76,12 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
           canEdit ? (
             <>
               <form action={addDefaultDocumentsForm}>
-                <SubmitButton size="sm" variant="secondary" pendingText="Adding…">
+                <SubmitButton variant="secondary" pendingText="Adding…">
                   Add the default documents
                 </SubmitButton>
               </form>
-              <ButtonLink href={`${base}?tab=send`} size="sm">
-                Send to an expert
-              </ButtonLink>
-              <ButtonLink href={`${base}?tab=templates&edit=new`} variant="primary" size="sm">
+              <ButtonLink href={`${base}?tab=send`}>Send to an expert</ButtonLink>
+              <ButtonLink href={`${base}?tab=templates&edit=new`} variant="primary">
                 <Plus className="h-4 w-4" aria-hidden /> New template
               </ButtonLink>
             </>
@@ -191,7 +189,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
               <EmptyState
                 size="page"
                 title="No templates yet"
-                description="Double-click “Load default documents.bat” in the Expert Hub folder to add the NDA and the profile sharing consent, or add a template here."
+                description={canEdit ? "Add the default documents (the NDA and the profile sharing consent), or add your own template." : "Templates experts sign in their portal appear here."}
                 action={canEdit ? <ButtonLink href={`${base}?tab=templates&edit=new`}>New template</ButtonLink> : undefined}
               />
             )}

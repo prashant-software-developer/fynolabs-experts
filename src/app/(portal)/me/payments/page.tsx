@@ -87,7 +87,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               title="No projects yet"
               description="When you join a project, its rate and payouts show here."
               action={
-                <Link href="/" className={buttonClass("secondary", "sm")}>
+                <Link href="/me/jobs" className={buttonClass("secondary", "sm")}>
                   Browse open roles
                 </Link>
               }

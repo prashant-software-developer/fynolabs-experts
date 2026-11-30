@@ -87,7 +87,7 @@ export function ExpertForm({ id, initial, cancelHref, showRate = true }: { id?: 
         </Field>
         <FieldRow>
           <Field label="Domain" error={err.domain} htmlFor="domain">
-            <Select id="domain" name="domain" defaultValue={v.domain} options={DOMAINS} placeholder="Choose..." />
+            <Select id="domain" name="domain" defaultValue={v.domain} options={DOMAINS} placeholder="Choose…" />
           </Field>
           <Field label="Years of professional experience" error={err.yearsExperience} htmlFor="yearsExperience">
             <Input id="yearsExperience" name="yearsExperience" inputMode="numeric" defaultValue={v.yearsExperience} />
@@ -101,7 +101,7 @@ export function ExpertForm({ id, initial, cancelHref, showRate = true }: { id?: 
             <Input id="languages" name="languages" defaultValue={v.languages} placeholder="English, Hindi" />
           </Field>
           <Field label="Highest degree" htmlFor="highestDegree">
-            <Input id="highestDegree" name="highestDegree" defaultValue={v.highestDegree} placeholder="PhD, Master's, Bachelor's..." />
+            <Input id="highestDegree" name="highestDegree" defaultValue={v.highestDegree} placeholder="PhD, Master's, Bachelor's…" />
           </Field>
         </FieldRow>
         <FieldRow>
@@ -147,7 +147,7 @@ export function ExpertForm({ id, initial, cancelHref, showRate = true }: { id?: 
 
       <div className="flex items-center gap-3 border-t border-border pt-6">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving..." : id ? "Save changes" : "Add expert"}
+          {pending ? "Saving…" : id ? "Save changes" : "Add expert"}
         </Button>
         <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
           Cancel

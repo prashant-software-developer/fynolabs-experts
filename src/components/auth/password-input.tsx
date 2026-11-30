@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "@/components/icons";
 import { passwordStrength } from "@/lib/auth/password-policy";
 import { cn } from "@/components/ui/cn";
@@ -24,12 +24,22 @@ export function PasswordInput({
 }) {
   const [shown, setShown] = useState(false);
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  // React empties the form after a server action answers; the strength hint must empty with it.
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const onReset = () => setValue("");
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const s = strength ? passwordStrength(value) : null;
   const tones = ["bg-danger", "bg-warning", "bg-primary", "bg-success"];
   return (
     <div className="space-y-2">
       <div className="relative">
         <input
+          ref={input}
           suppressHydrationWarning
           id={id}
           name={name}

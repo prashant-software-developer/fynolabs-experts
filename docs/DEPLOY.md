@@ -169,7 +169,7 @@ Email sends the 6-digit code that confirms an expert's email at sign-up, passwor
 
 **Resend:** [resend.com](https://resend.com) → add and verify the domain (DNS records) → create an API key. Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on that domain).
 
-Also set `PUBLIC_SITE_URL` (e.g. `https://jobs.fynolabs.si`): the links in these emails always use it in production.
+Also set `PUBLIC_SITE_URL` (`https://experts.fynolabs.si`): the links in these emails always use it in production.
 
 ## 6. Optional: Google and LinkedIn
 
@@ -195,7 +195,7 @@ Email and password work on their own. "Continue with Google" and "Continue with 
 |---|---|
 | `DATABASE_URL` | the expert-hub connection string (step 1) |
 | `AUTH_SECRET` | a long random string: `npx auth secret` or `openssl rand -base64 32` (changing it signs everyone out) |
-| `PUBLIC_SITE_URL` | the public address, e.g. `https://jobs.fynolabs.si` (used in emailed links) |
+| `PUBLIC_SITE_URL` | the public address, `https://experts.fynolabs.si` (emailed links, canonical URLs, sitemap, share images) |
 | `EMAIL_FROM` + `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | step 5 (or `RESEND_API_KEY` instead of the SMTP ones) |
 | `ADMIN_EMAILS` | `prashant@xocket.sh` (always admin; add more comma-separated) |
 | `ALLOWED_DOMAIN` | `xocket.sh` |

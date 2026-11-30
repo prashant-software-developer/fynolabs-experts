@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb } from "@/db/client";
 import { apiGuard } from "@/lib/auth/api";
+import { canOpenSection, sectionMessage } from "@/lib/auth/sections";
 import { label } from "@/lib/constants";
 import { attachmentHeader, toCsv } from "@/lib/csv";
 import { answerText, type Answer } from "@/lib/forms/job-fields";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await apiGuard("applications.export");
   if (user instanceof NextResponse) return user;
+  if (!canOpenSection(user, "posted-jobs")) return NextResponse.json({ error: sectionMessage("posted-jobs") }, { status: 403 });
   const { id } = await ctx.params;
   if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const db = await getDb();

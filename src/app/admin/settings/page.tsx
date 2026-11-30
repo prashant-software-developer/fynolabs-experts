@@ -39,7 +39,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div className="space-y-6">
               {!emailConfigured() ? (
                 <Notice tone="info" title="Email isn't set up yet">
-                  Replies are written here and sent from your own email app until Resend or SMTP is set up (DEPLOY.md step 5).
+                  Replies are written here and sent from your own email app until email sending is set up.
                 </Notice>
               ) : null}
               {REPLY_KEYS.map((k) => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, Lock, XCircle, type LucideIcon } from "@/components/icons";
+import { roleLabel } from "@/lib/auth/permissions";
 import { cn } from "./cn";
 
 type Tone = "info" | "success" | "warning" | "error";
@@ -107,7 +108,7 @@ export function NoAccess({ what, role }: { what: string; role: string }) {
       </span>
       <div className="space-y-1.5">
         <p className="text-[15px] font-medium text-foreground">{what} isn&apos;t available to your role</p>
-        <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">You&apos;re signed in as {role}. Ask an admin if you need access.</p>
+        <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">You&apos;re signed in as {roleLabel(role)}. Ask an admin if you need access.</p>
       </div>
     </div>
   );

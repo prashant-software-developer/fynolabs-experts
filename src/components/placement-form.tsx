@@ -48,7 +48,7 @@ export function PlacementForm({ id, initial, partners, expertLabel, cancelHref }
             <Input id="projectName" name="projectName" value={v.projectName} onChange={(e) => set("projectName", e.target.value)} />
           </Field>
           <Field label="Partner" error={err.partnerId} htmlFor="partnerId">
-            <Select id="partnerId" name="partnerId" value={v.partnerId} onChange={(e) => set("partnerId", e.target.value)} options={partners.map((p) => ({ value: p.id, label: p.name }))} placeholder="Choose..." />
+            <Select id="partnerId" name="partnerId" value={v.partnerId} onChange={(e) => set("partnerId", e.target.value)} options={partners.map((p) => ({ value: p.id, label: p.name }))} placeholder="Choose…" />
           </Field>
         </FieldRow>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -104,7 +104,7 @@ export function PlacementForm({ id, initial, partners, expertLabel, cancelHref }
       </fieldset>
       <div className="flex items-center gap-3 border-t border-border pt-6">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving..." : id ? "Save changes" : "Create placement"}
+          {pending ? "Saving…" : id ? "Save changes" : "Create placement"}
         </Button>
         <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
           Cancel

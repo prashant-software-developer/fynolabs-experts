@@ -36,7 +36,8 @@ export function StageForm({ action, id, stage, rejectReason, returnTo, compact, 
   const [reason, setReason] = useState(rejectReason ?? "");
   const asking = to === "rejected" && (stage !== "rejected" || reason !== (rejectReason ?? ""));
   // On a board card: a small "move" select; the reason picker shows only while a rejection is being made.
-  const size = board ? "h-7 px-2 text-xs" : compact ? "h-8 text-[13px]" : "h-9 text-sm";
+  // pl-2 only: the select keeps its right padding, so the chevron never sits on the text ("Proposed to client").
+  const size = board ? "h-7 pl-2 text-xs" : compact ? "h-8 text-[13px]" : "h-9 text-sm";
   const showReason = to === "rejected" && (!board || stage !== "rejected" || !rejectReason);
   return (
     <form action={action} className={cn("flex flex-wrap items-center gap-2", compact && "gap-1.5")}>

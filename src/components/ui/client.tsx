@@ -48,7 +48,23 @@ export function SubmitButton({
       disabled={pending || props.disabled}
       className={buttonClass(variant, size, className)}
       onClick={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
+        if (confirm && !window.confirm(confirm)) {
+          e.preventDefault();
+          return;
+        }
+        // React sends the clicked button's name/value through a temporary input tied to the form by
+        // `form.id`. A field named "id" in the form shadows that property, so the value was lost (the
+        // message reply's "I sent it" only saved a draft). In that case add the value ourselves.
+        const button = e.currentTarget;
+        const form = button.form;
+        if (button.name && form && typeof form.id !== "string") {
+          const field = document.createElement("input");
+          field.type = "hidden";
+          field.name = button.name;
+          field.value = button.value;
+          form.appendChild(field);
+          setTimeout(() => field.remove(), 0);
+        }
       }}
     >
       {pending ? (

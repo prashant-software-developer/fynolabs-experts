@@ -112,7 +112,7 @@ export function DetailFields({ c, platforms }: { c: CompanyRow; platforms: { id:
         </Field>
       </FieldRow>
       <FieldRow>
-        <Field label="On Platforms" htmlFor="d-platform" hint="Link the matching platform or agency record, if we also refer people there.">
+        <Field label="On platforms" htmlFor="d-platform" hint="Link the matching platform or agency record, if we also refer people there.">
           <Select id="d-platform" name="platformId" defaultValue={c.platformId ?? ""} options={platforms.map((p) => ({ value: p.id, label: p.name }))} placeholder="Not linked" />
         </Field>
         <Field label="Tags" htmlFor="d-tags" hint="Comma separated, e.g. boardy, coding, india.">

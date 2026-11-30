@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { signOutNow } from "@/app/(auth)/actions";
 import { getCurrentUser } from "@/lib/auth/session";
+import { buttonClass } from "@/components/ui/button";
 
-export const metadata = { title: "No access" };
+export const metadata: Metadata = { title: "No access", robots: { index: false, follow: false } };
 
 /** Shown to a team member whose access has been turned off (or who is no longer on the team). */
 export default async function NoAccessPage() {
@@ -22,7 +24,7 @@ export default async function NoAccessPage() {
           </p>
         </div>
         <form action={signOutNow}>
-          <button className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary/70">
+          <button className={buttonClass("secondary", "md")}>
             Sign out
           </button>
         </form>

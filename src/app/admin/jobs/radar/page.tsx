@@ -100,7 +100,7 @@ export default async function JobRadarPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Job radar" subtitle="Roles found on other platforms' jobs pages. Approve the good ones; publish one as a hub job (an internal draft) to staff it or share it." actions={<ButtonLink href="/admin/jobs" variant="secondary">Jobs</ButtonLink>} />
+      <PageHeader title="Job radar" subtitle="Roles found on other platforms' jobs pages. Approve the good ones; publish one as a hub job (an internal draft) to staff it or share it." />
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
       <Section className="mb-6" title="Scan" description="Scanning runs in the FynoLabs admin for now (Scan now there); the hub shows what it found. These are the settings the scans use.">
         <DefinitionList

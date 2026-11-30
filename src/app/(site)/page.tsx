@@ -18,7 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description,
     alternates: { canonical: `${await siteUrl()}/` },
-    openGraph: { title, description, type: "website", siteName: name, url: `${await siteUrl()}/` },
+    // The image is src/app/opengraph-image.tsx; a page's own openGraph replaces the inherited one, so it is named here.
+    openGraph: { title, description, type: "website", siteName: name, url: `${await siteUrl()}/`, images: [{ url: `${await siteUrl()}/opengraph-image`, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

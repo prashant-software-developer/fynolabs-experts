@@ -109,7 +109,7 @@ async function FeesTab({ tab, sp, manage, here }: { tab: string; sp: SearchParam
             <ChoiceFields
               form="bulk-fees"
               name="to"
-              placeholder="Mark..."
+              placeholder="Mark as…"
               options={[
                 { value: "invoiced", label: "Invoiced" },
                 { value: "paid", label: "Paid" },

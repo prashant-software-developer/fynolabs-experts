@@ -29,7 +29,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser();
-  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="Send emails" section="referrals" />;
+  if (!canOpenSection(user, "referrals")) return <SectionBlocked title="Campaigns" section="referrals" />;
   const db = await getDb();
   const camp = await getCampaign(db, id);
   if (!camp) notFound();
@@ -54,7 +54,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     <>
       <PageHeader
         title={camp.name}
-        back={{ href: "/admin/campaigns", label: "Send emails" }}
+        back={{ href: "/admin/campaigns", label: "Campaigns" }}
         meta={
           <>
             <MapBadge value={camp.status} labels={CAMPAIGN_STATUS_LABELS} tones={CAMPAIGN_STATUS_TONE} />

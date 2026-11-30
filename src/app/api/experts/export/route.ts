@@ -5,6 +5,7 @@ import { toCsv } from "@/lib/csv";
 import { parseExpertFilters } from "@/lib/filters";
 import { apiGuard } from "@/lib/auth/api";
 import { canSeeMoney } from "@/lib/auth/permissions";
+import { canOpenSection, sectionMessage } from "@/lib/auth/sections";
 import { logActivity } from "@/lib/server/activity";
 import { idsParam } from "@/lib/server/crm-export";
 import { listExperts } from "@/lib/server/experts";
@@ -43,6 +44,7 @@ const HEADERS = [
 export async function GET(req: NextRequest) {
   const user = await apiGuard("experts.export");
   if (user instanceof NextResponse) return user;
+  if (!canOpenSection(user, "profiles")) return NextResponse.json({ error: sectionMessage("profiles") }, { status: 403 });
   const money = canSeeMoney(user.role);
   const ids = idsParam(req.nextUrl.searchParams);
   const sp = Object.fromEntries([...req.nextUrl.searchParams.entries()].filter(([k]) => k !== "ids"));

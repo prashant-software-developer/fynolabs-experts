@@ -79,7 +79,8 @@ export async function DetailsTab({ job, user, partnerName, requirementTitle }: {
         <Section>
           <JobForm
             id={job.id}
-            initial={jobValues(job)}
+            // The form is a client component: the rate note (money) only reaches roles that may see it.
+            initial={{ ...jobValues(job), internalRateNote: money ? (job.internalRateNote ?? "") : "" }}
             partners={partners.map((p) => ({ id: p.id, name: p.name }))}
             requirements={reqs.map((r) => ({ id: r.req.id, label: `${r.req.title} · ${r.partnerName}` }))}
             cancelHref={`/admin/jobs/${job.id}`}
@@ -353,7 +354,7 @@ export async function ApplicantsTab({ job, user, fields, sp, counts }: { job: Jo
           {manage && rows.length ? (
             <>
               <span className="text-[13px] text-muted-foreground">With the ticked:</span>
-              <Select form="bulk-apps" name="status" defaultValue="" options={APPLICATION_STATUSES.map((s) => ({ value: s, label: label(s) }))} placeholder="Set status to..." className="h-8 w-auto text-[13px]" aria-label="New status" />
+              <Select form="bulk-apps" name="status" defaultValue="" options={APPLICATION_STATUSES.map((s) => ({ value: s, label: label(s) }))} placeholder="Set status to…" className="h-8 w-auto text-[13px]" aria-label="New status" />
               <SubmitButton form="bulk-apps" size="sm" variant="secondary" pendingText="Saving…">
                 Apply
               </SubmitButton>

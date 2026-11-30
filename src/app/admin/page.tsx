@@ -27,7 +27,8 @@ import { EmptyState, NoAccess, Notice } from "@/components/ui/feedback";
 import { PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 
-export const metadata = { title: "Dashboard" };
+// Absolute: the admin layout's "%s · Expert Hub" template only reaches the pages below this segment.
+export const metadata = { title: { absolute: "Dashboard · Expert Hub" } };
 
 const DAYS = 30;
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });

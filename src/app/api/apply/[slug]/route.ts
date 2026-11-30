@@ -5,8 +5,9 @@ import { getDb } from "@/db/client";
 import { getAccount } from "@/lib/auth/session";
 import { answerInputFromFormData } from "@/lib/forms/job-fields";
 import { submitApplication, sourceFromParams, type Applicant } from "@/lib/server/applications";
-import { getJobBySlug, jobFields } from "@/lib/server/jobs";
+import { applicantFields, getJobBySlug } from "@/lib/server/jobs";
 import { expertIdFor } from "@/lib/auth/expert";
+import { sameOrigin } from "@/lib/server/same-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const wantsJson = (req.headers.get("accept") ?? "").includes("application/json");
   const back = (path: string) => NextResponse.redirect(new URL(path, req.nextUrl.origin), 303);
   const reply = (status: number, body: Record<string, unknown>, fallback: string) => (wantsJson ? NextResponse.json(body, { status }) : back(fallback));
+
+  // Only this site's own form posts here: another site can't make a signed-in expert's browser
+  // apply in their name (the session cookie is SameSite=Lax too; this is the second check).
+  if (!sameOrigin(req.headers)) return reply(403, { ok: false, message: "Open the job page and send the form from there." }, `/jobs/${slug}#apply`);
 
   const db = await getDb();
   const job = await getJobBySlug(db, slug);
@@ -38,7 +43,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
     const expertId = await expertIdFor(account);
     if (expertId) applicant = { kind: "expert", email: account.email, expertId };
   }
-  const fields = await jobFields(db, job.id);
+  const fields = await applicantFields(db, job.id);
   const res = await submitApplication(db, {
     job,
     fields,

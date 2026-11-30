@@ -1,6 +1,7 @@
 "use client";
 // The public application form. Sends to POST /api/apply/<slug> (fetch with JavaScript; a plain form
 // post without it), shows friendly errors next to each question, then opens the thank-you page.
+import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import type { FieldDef } from "@/lib/forms/field-meta";
 import type { FormValues } from "@/lib/forms/job-fields";
@@ -92,7 +93,16 @@ export function ApplyForm({
           {pending ? "Sending..." : "Submit application"}
         </button>
         <p className="text-xs text-muted-foreground">
-          {preview ? `Preview: ${visible} questions. Nothing is sent from here.` : "Questions marked * are required."}
+          {preview ? (
+            `Preview: ${visible} questions. Nothing is sent from here.`
+          ) : (
+            <>
+              Questions marked * are required.{" "}
+              <Link href="/privacy" target="_blank" className="underline underline-offset-4 hover:text-foreground">
+                How we handle your data
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </form>

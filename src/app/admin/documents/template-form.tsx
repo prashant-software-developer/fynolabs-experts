@@ -84,7 +84,7 @@ export function TemplateForm({ initial, kinds, textHelp, cancelHref }: { initial
       {state.error ? <Notice tone="error">{state.error}</Notice> : null}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="submit" disabled={pending} className={buttonClass("primary", "md")}>
-          {pending ? "Saving..." : initial.id ? "Save template" : "Add template"}
+          {pending ? "Saving…" : initial.id ? "Save template" : "Add template"}
         </button>
         <Link href={cancelHref} className={buttonClass("ghost", "md")}>
           Cancel

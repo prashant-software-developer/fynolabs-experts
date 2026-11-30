@@ -42,6 +42,23 @@ export async function saveProfileSection(fd: FormData) {
   back(def.tab, anchor, res);
 }
 
+export type SectionFormState = { error?: string; n?: number };
+
+/**
+ * The same save for forms that keep what was typed (SectionForm): a problem comes back to the form
+ * with the fields as they were; a good save goes back to the section with its message.
+ */
+export async function saveProfileSectionKeep(_prev: SectionFormState, fd: FormData): Promise<SectionFormState> {
+  const section = String(fd.get("section") ?? "") as keyof typeof SECTIONS;
+  const def = SECTIONS[section];
+  if (!def) return { error: "Reload the page and try again.", n: Date.now() };
+  const id = await me();
+  const res = await def.run(await getDb(), id, fd);
+  if (!res.ok) return { error: res.error, n: Date.now() };
+  revalidatePath("/me", "layout");
+  back(def.tab, section === "item" ? String(fd.get("list") ?? "resume") : section, res);
+}
+
 export async function uploadMyCvFromProfile(fd: FormData) {
   const id = await me();
   const file = fd.get("file");

@@ -87,23 +87,36 @@ export function SignUpForm({ callbackUrl, consentText }: { callbackUrl: string |
       {state.error ? <Notice tone="error">{state.error}</Notice> : null}
       {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
       <Field label="Full name" htmlFor="name" error={e.name}>
-        <input id="name" name="name" required autoComplete="name" maxLength={120} defaultValue={state.values?.name} className="control h-11" aria-invalid={e.name ? true : undefined} />
+        <input id="name" name="name" required autoComplete="name" maxLength={120} defaultValue={state.values?.name} className="control h-11" aria-invalid={e.name ? true : undefined} aria-describedby={e.name ? "name-msg" : undefined} />
       </Field>
       <Field label="Email" htmlFor="email" error={e.email} hint="We'll send a code to confirm it.">
-        <EmailInput defaultValue={state.values?.email} invalid={Boolean(e.email)} />
+        <EmailInput defaultValue={state.values?.email} invalid={Boolean(e.email)} describedBy="email-msg" />
       </Field>
       <Field label="Password" htmlFor="password" error={e.password} hint={PW_HINT}>
-        <PasswordInput id="password" name="password" autoComplete="new-password" strength invalid={Boolean(e.password)} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" strength invalid={Boolean(e.password)} describedBy="password-msg" />
       </Field>
       <Field label="Password again" htmlFor="password2" error={e.password2}>
-        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} />
+        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} describedBy={e.password2 ? "password2-msg" : undefined} />
       </Field>
       <div className="space-y-1.5">
         <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed text-foreground/85">
-          <input type="checkbox" name="consent" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 rounded-sm border-input" aria-invalid={e.consent ? true : undefined} />
+          <input
+            type="checkbox"
+            name="consent"
+            value="yes"
+            required
+            defaultChecked={state.values?.consent === "yes"}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded-sm border-input"
+            aria-invalid={e.consent ? true : undefined}
+            aria-describedby={e.consent ? "consent-msg" : undefined}
+          />
           <span>{consentText}</span>
         </label>
-        {e.consent ? <p className="text-xs text-destructive">{e.consent}</p> : null}
+        {e.consent ? (
+          <p id="consent-msg" className="text-xs text-destructive">
+            {e.consent}
+          </p>
+        ) : null}
       </div>
       <Submit pending="Creating your account...">Create account</Submit>
     </form>
@@ -196,7 +209,7 @@ export function ForgotForm() {
   return (
     <form action={action} className="space-y-4" noValidate>
       <Field label="Email" htmlFor="email" error={state.errors?.email}>
-        <EmailInput defaultValue={state.values?.email} autoFocus invalid={Boolean(state.errors?.email)} />
+        <EmailInput defaultValue={state.values?.email} autoFocus invalid={Boolean(state.errors?.email)} describedBy={state.errors?.email ? "email-msg" : undefined} />
       </Field>
       <Submit pending="Sending...">Email me a reset link</Submit>
     </form>
@@ -211,10 +224,10 @@ export function ResetForm({ token }: { token: string }) {
       {state.error ? <Notice tone="error">{state.error}</Notice> : null}
       <input type="hidden" name="token" value={token} />
       <Field label="New password" htmlFor="password" error={e.password} hint={PW_HINT}>
-        <PasswordInput id="password" name="password" autoComplete="new-password" strength autoFocus invalid={Boolean(e.password)} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" strength autoFocus invalid={Boolean(e.password)} describedBy="password-msg" />
       </Field>
       <Field label="New password again" htmlFor="password2" error={e.password2}>
-        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} />
+        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} describedBy={e.password2 ? "password2-msg" : undefined} />
       </Field>
       <Submit pending="Saving...">Save new password</Submit>
     </form>
@@ -230,14 +243,14 @@ export function ChangePasswordForm({ hasPassword, temporary, next }: { hasPasswo
       {next ? <input type="hidden" name="next" value={next} /> : null}
       {hasPassword ? (
         <Field label={temporary ? "Temporary password" : "Current password"} htmlFor="current" error={e.current}>
-          <PasswordInput id="current" name="current" autoComplete="current-password" autoFocus invalid={Boolean(e.current)} />
+          <PasswordInput id="current" name="current" autoComplete="current-password" autoFocus invalid={Boolean(e.current)} describedBy={e.current ? "current-msg" : undefined} />
         </Field>
       ) : null}
       <Field label="New password" htmlFor="password" error={e.password} hint={PW_HINT}>
-        <PasswordInput id="password" name="password" autoComplete="new-password" strength autoFocus={!hasPassword} invalid={Boolean(e.password)} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" strength autoFocus={!hasPassword} invalid={Boolean(e.password)} describedBy="password-msg" />
       </Field>
       <Field label="New password again" htmlFor="password2" error={e.password2}>
-        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} />
+        <PasswordInput id="password2" name="password2" autoComplete="new-password" invalid={Boolean(e.password2)} describedBy={e.password2 ? "password2-msg" : undefined} />
       </Field>
       <Submit pending="Saving...">{hasPassword ? "Change password" : "Set password"}</Submit>
     </form>

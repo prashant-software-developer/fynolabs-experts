@@ -5,6 +5,7 @@ import type { PublicJob } from "@/lib/jobs-public";
 import { fmtDate } from "@/lib/format";
 import { renderMarkdown } from "@/lib/markdown";
 import { Badge } from "@/components/ui/badge";
+import { skillLabel } from "./skill-label";
 
 export function JobMeta({ job }: { job: PublicJob }) {
   const items = [
@@ -39,15 +40,24 @@ export function JobPublicView({ job }: { job: PublicJob }) {
         {job.summary ? <p className="max-w-2xl text-[15px] leading-relaxed text-foreground/75">{job.summary}</p> : null}
         <JobMeta job={job} />
       </header>
-      {html ? <div className="job-prose" dangerouslySetInnerHTML={{ __html: html }} /> : null}
+      {html ? (
+        <section aria-labelledby="job-about">
+          {/* The description's own headings are h3s; this keeps the outline h1 > h2 > h3. */}
+          <h2 id="job-about" className="sr-only">
+            About this role
+          </h2>
+          <div className="job-prose" dangerouslySetInnerHTML={{ __html: html }} />
+        </section>
+      ) : null}
+      <h2 className="sr-only">Details</h2>
       <dl className="grid gap-x-8 gap-y-5 border-t border-border pt-6 sm:grid-cols-2">
         {job.skills.length ? (
           <div className="min-w-0 sm:col-span-2">
             <dt className="eyebrow text-muted-foreground">Skills</dt>
             <dd className="mt-2 flex flex-wrap gap-1.5">
               {job.skills.map((s) => (
-                <Badge key={s} tone="outline" className="font-normal capitalize">
-                  {s}
+                <Badge key={s} tone="outline" className="font-normal">
+                  {skillLabel(s)}
                 </Badge>
               ))}
             </dd>

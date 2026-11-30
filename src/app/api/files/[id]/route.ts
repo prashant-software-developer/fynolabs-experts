@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { attachmentHeader } from "@/lib/csv";
 import { apiGuard } from "@/lib/auth/api";
 import { can, fileDownloadAction } from "@/lib/auth/permissions";
+import { canOpenSection, sectionMessage } from "@/lib/auth/sections";
 import { logActivity } from "@/lib/server/activity";
 import { getFileRow, readCv } from "@/lib/server/cv";
 import { isUuid } from "@/lib/server/experts";
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await apiGuard("experts.read");
   if (user instanceof NextResponse) return user;
+  // Expert files belong to the Experts section: a member whose access leaves it out gets none.
+  if (!canOpenSection(user, "profiles")) return NextResponse.json({ error: sectionMessage("profiles") }, { status: 403 });
   const { id } = await ctx.params;
   if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const db = await getDb();

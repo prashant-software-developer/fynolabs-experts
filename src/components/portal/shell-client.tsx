@@ -191,7 +191,7 @@ export function PortalMobileBar({ name, email, avatarUrl, attention }: { name: s
                   className={cn("flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs", on ? "bg-primary/[0.08] text-primary" : "text-foreground/75 hover:bg-foreground/[0.04]")}
                 >
                   <span className="relative">
-                    <n.icon className="h-5 w-5" aria-hidden />
+                    <n.icon className="h-5 w-5" weight={on ? "fill" : "regular"} aria-hidden />
                     <Dot n={attention?.[n.key]} />
                   </span>
                   {n.label}

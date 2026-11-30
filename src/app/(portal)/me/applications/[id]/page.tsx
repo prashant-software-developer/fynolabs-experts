@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Check } from "@/components/icons";
+import { ArrowLeft, Check } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { fmtDate } from "@/lib/format";
 import { isUuid } from "@/lib/server/experts";
 import { ownApplication } from "@/lib/server/portal";
-import { PortalCard, PortalHeader, PortalSectionTitle } from "@/components/portal/page";
+import { PortalCard, PortalEmpty, PortalHeader, PortalSectionTitle } from "@/components/portal/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -32,21 +31,40 @@ const NEXT: Record<string, string> = {
   withdrawn: "You withdrew this application.",
 };
 
+function BackToApplications() {
+  return (
+    <Link href="/me?tab=applications" className="mb-6 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Applications
+    </Link>
+  );
+}
+
 /** One application: the role, where it stands (a step list), what happens next, and the answers given. */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await portalContext(`/me/applications/${id}`);
   if (ctx.kind !== "expert") return null;
-  if (!isUuid(id)) notFound();
-  const a = await ownApplication(await getDb(), ctx.expertId, id);
-  if (!a) notFound();
+  const a = isUuid(id) ? await ownApplication(await getDb(), ctx.expertId, id) : null;
+  if (!a)
+    return (
+      <>
+        <BackToApplications />
+        <PortalEmpty
+          title="We can't find this application"
+          description="The link may be wrong, or it belongs to another account. Your applications are on Home."
+          action={
+            <Link href="/me?tab=applications" className={buttonClass("secondary", "sm")}>
+              See your applications
+            </Link>
+          }
+        />
+      </>
+    );
   const ended = a.status === "rejected" || a.status === "withdrawn";
   const at = STEPS.findIndex((s) => s.key === a.status);
   return (
     <>
-      <Link href="/me?tab=applications" className="mb-6 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Applications
-      </Link>
+      <BackToApplications />
       <PortalHeader
         title={a.title}
         subtitle={`Applied ${fmtDate(a.createdAt)}${a.updatedAt && a.updatedAt.getTime() - a.createdAt.getTime() > 60_000 ? ` · updated ${fmtDate(a.updatedAt)}` : ""}`}
@@ -54,7 +72,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         action={
           a.roleHref ? (
             <Link href={a.roleHref} className={buttonClass("secondary", "sm")}>
-              {a.roleOpen ? "View the role" : "View the role (closed)"} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              {a.roleOpen ? "View the role" : "View the role (closed)"}
             </Link>
           ) : undefined
         }
@@ -72,7 +90,13 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                 const current = !ended && i === at;
                 return (
                   <li key={s.key} className="flex items-center gap-3">
-                    <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px]", done ? "border-foreground bg-foreground text-background" : current ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground")} aria-hidden>
+                    <span
+                      className={cn(
+                        "tabular grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px]",
+                        done ? "border-primary bg-primary text-primary-foreground" : current ? "border-primary bg-background text-primary ring-4 ring-primary/15" : "border-border text-muted-foreground",
+                      )}
+                      aria-hidden
+                    >
                       {done ? <Check className="h-3 w-3" weight="bold" /> : i + 1}
                     </span>
                     <span className={cn("text-sm", current ? "font-medium text-foreground" : done ? "text-foreground/80" : "text-muted-foreground")}>
@@ -96,7 +120,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </section>
 
         <section aria-labelledby="answers">
-          <PortalSectionTitle count={a.answers.length}>
+          <PortalSectionTitle count={a.answers.length || undefined}>
             <span id="answers">Your answers</span>
           </PortalSectionTitle>
           {a.answers.length ? (
@@ -111,7 +135,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               </dl>
             </PortalCard>
           ) : (
-            <p className="text-sm text-muted-foreground">No answers on file for this application (it came in before the application form, or through the team).</p>
+            <p className="text-sm text-muted-foreground">No answers on file for this application.</p>
           )}
         </section>
       </div>

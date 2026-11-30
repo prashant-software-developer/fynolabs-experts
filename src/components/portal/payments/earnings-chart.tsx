@@ -119,7 +119,9 @@ export function EarningsChart({ data, rangeLabel }: { data: ChartData; rangeLabe
           </span>
         </span>
       </figcaption>
-      <table className="sr-only">
+      {/* The numbers for screen readers. In a div: a table ignores the 1px width of .sr-only and pushed the page wider on phones. */}
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <thead>
           <tr>
@@ -140,6 +142,7 @@ export function EarningsChart({ data, rangeLabel }: { data: ChartData; rangeLabe
             ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, Plus, Radar, Star } from "@/components/icons";
+import { ExternalLink, Plus, Star } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
 import { canOpenSection } from "@/lib/auth/sections";
@@ -54,11 +54,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         subtitle="Job openings with their own application form and public link. Applicants land in the hub as experts."
         actions={
           <>
-            {canOpenSection(user, "job-radar") ? (
-              <ButtonLink href="/admin/jobs/radar" variant="secondary">
-                <Radar className="h-4 w-4" /> Job radar
-              </ButtonLink>
-            ) : null}
             <ButtonLink href="/" variant="secondary" target="_blank">
               <ExternalLink className="h-4 w-4" /> Job board
             </ButtonLink>

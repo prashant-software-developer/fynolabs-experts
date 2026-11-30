@@ -86,10 +86,22 @@ export function completeness(p: Pick<OwnProfile, "fullName" | "country" | "linke
     { label: "Highest degree", done: Boolean(p.highestDegree), step: "experience" },
     { label: "CV", done: hasCv, step: "cv" },
     { label: "Hours per week", done: p.hoursPerWeek != null, step: "availability" },
-    { label: "Consent answered", done: p.cvConsent === "yes" || p.cvConsent === "no", step: "consent" },
+    { label: "Sharing consent", done: p.cvConsent === "yes" || p.cvConsent === "no", step: "consent" },
   ];
   const done = items.filter((i) => i.done).length;
   return { percent: Math.round((done / items.length) * 100), items, missing: items.filter((i) => !i.done) };
+}
+
+/** A completeness label inside a sentence ("Still missing: country, LinkedIn"): lower case, names kept as they are. */
+export function lowerLabel(label: string): string {
+  return /^(LinkedIn|CV)$/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+/** "country, phone, LinkedIn and 4 more": the first few missing items, for a one-line summary. */
+export function missingSummary(missing: { label: string }[], show = 3): string {
+  const names = missing.map((m) => lowerLabel(m.label));
+  const rest = names.length - show;
+  return rest > 0 ? `${names.slice(0, show).join(", ")} and ${rest} more` : names.join(", ");
 }
 
 export type StepValues = Record<string, string>;
@@ -186,8 +198,8 @@ export async function ownApplications(db: DB, expertId: string) {
 
 /**
  * One of the expert's own applications, for its page in the portal: the role's title, where it stands,
- * dates and their answers. Nothing internal (notes, partner, pay). `roleHref` only for a role with a
- * public page (public or unlisted, not a draft); internal roles show their title only.
+ * dates and their answers. Nothing internal (notes, partner, pay). `roleHref` (the role's page in the
+ * portal) only for a role with a public page (public or unlisted, not a draft); internal roles show their title only.
  */
 export async function ownApplication(db: DB, expertId: string, id: string) {
   const [r] = await db
@@ -197,9 +209,11 @@ export async function ownApplication(db: DB, expertId: string, id: string) {
     .where(and(eq(applications.id, id), eq(applications.expertId, expertId)));
   if (!r) return null;
   const fields = await jobFields(db, r.jobId);
+  // Older rows (copied from the previous job sites) may hold answers in another shape: never let that break the page.
+  const given = r.answers && typeof r.answers === "object" && !Array.isArray(r.answers) ? (r.answers as Record<string, Answer>) : {};
   const answers = fields
     .filter((f) => f.type !== "section")
-    .map((f) => ({ question: f.label, answer: answerText((r.answers as Record<string, Answer>)[f.id]) }))
+    .map((f) => ({ question: f.label, answer: String(answerText(given[f.id]) ?? "") }))
     .filter((x) => x.answer !== "");
   const status = r.status as ApplicationStatus;
   return {
@@ -210,7 +224,7 @@ export async function ownApplication(db: DB, expertId: string, id: string) {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     roleOpen: r.jobStatus === "open" || r.jobStatus === "paused",
-    roleHref: r.visibility !== "internal" && r.jobStatus !== "draft" ? `/jobs/${r.slug}` : null,
+    roleHref: r.visibility !== "internal" && r.jobStatus !== "draft" ? `/me/jobs/${r.slug}` : null,
     answers,
   };
 }

@@ -13,7 +13,7 @@ export function JobsSyncPanel({ available }: { available: boolean }) {
   const [result, setResult] = useState<JobsSyncResult | null>(null);
   const [pending, start] = useTransition();
   if (!available) {
-    return <EmptyState padded={false} title="Jobs-site tables not found" description="This database has no public.xdl_jobs_users table. In production it reads the jobs site's tables in the shared Engine database." />;
+    return <EmptyState padded={false} title="The jobs site isn't connected" description="Its applicant tables can't be reached from here, so there is nothing to sync. Spreadsheets can still be imported below." />;
   }
   return (
     <div className="space-y-4">
@@ -22,7 +22,7 @@ export function JobsSyncPanel({ available }: { available: boolean }) {
           Preview (no changes)
         </Button>
         <Button disabled={pending} onClick={() => start(async () => setResult(await runJobsSync(false)))}>
-          {pending ? "Working..." : "Run sync now"}
+          {pending ? "Working…" : "Run sync now"}
         </Button>
       </div>
       {result ? (
@@ -115,11 +115,11 @@ export function CsvImportPanel() {
       />
       <div className="flex gap-2">
         <Button variant="secondary" disabled={!text || pending} onClick={() => start(async () => { setDone(null); setPreview(await previewCsvImport(kind, text!, nameMatch ? "merge" : "review")); })}>
-          {pending && !preview ? "Reading..." : "Preview"}
+          {pending && !preview ? "Reading…" : "Preview"}
         </Button>
         {preview?.ok && !done ? (
           <Button disabled={pending || preview.counts.create + preview.counts.update === 0} onClick={() => start(async () => setDone(await applyCsvImport(kind, text!, nameMatch ? "merge" : "review")))}>
-            {pending ? "Importing..." : `Import ${preview.counts.create} new, fill ${preview.counts.update}`}
+            {pending ? "Importing…" : `Import ${preview.counts.create} new, fill ${preview.counts.update}`}
           </Button>
         ) : null}
       </div>
