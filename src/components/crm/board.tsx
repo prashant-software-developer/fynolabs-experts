@@ -15,9 +15,14 @@ export function BoardScroller({ children, label }: { children: ReactNode; label?
 }
 
 /** A column: title (a word or a chip), its count, and `extra` (e.g. "2 due" in red) on the right. */
-export function BoardColumn({ title, count, extra, label, children, width = "w-[18.5rem]" }: { title: ReactNode; count: number; extra?: ReactNode; label: string; children: ReactNode; width?: string }) {
+export function BoardColumn({ title, count, extra, label, children, width = "w-[18.5rem]", drop }: { title: ReactNode; count: number; extra?: ReactNode; label: string; children: ReactNode; width?: string; drop?: { to: string; has?: readonly string[] } }) {
   return (
-    <section className={cn("flex shrink-0 flex-col rounded-xl border border-border/80 bg-subtle", width)} aria-label={label}>
+    <section
+      className={cn("flex shrink-0 flex-col rounded-xl border border-border/80 bg-subtle transition-[box-shadow,background-color]", width)}
+      aria-label={label}
+      data-drop={drop?.to}
+      data-drop-has={drop ? (drop.has ?? [drop.to]).join(",") : undefined}
+    >
       <header className="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-xl bg-subtle px-3.5 pt-3 pb-2.5">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
           <span className="min-w-0 truncate">{title}</span>
@@ -30,9 +35,19 @@ export function BoardColumn({ title, count, extra, label, children, width = "w-[
   );
 }
 
-/** A card on a board: white, a hairline, lifts on hover. */
-export function BoardCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <li className={cn("rounded-lg border border-border bg-card p-3.5 shadow-card transition-[border-color,box-shadow] hover:border-foreground/15 hover:shadow-raised", className)}>{children}</li>;
+/** A card on a board: white, a hairline, lifts on hover. With `drag` it can be dragged to another column (inside BoardDnd). */
+export function BoardCard({ children, className, drag }: { children: ReactNode; className?: string; drag?: { id: string; from: string; name?: string } }) {
+  return (
+    <li
+      draggable={drag ? true : undefined}
+      data-drag-id={drag?.id}
+      data-drag-from={drag?.from}
+      data-drag-name={drag?.name}
+      className={cn("rounded-lg border border-border bg-card p-3.5 shadow-card transition-[border-color,box-shadow,opacity] hover:border-foreground/15 hover:shadow-raised", drag && "cursor-grab active:cursor-grabbing", className)}
+    >
+      {children}
+    </li>
+  );
 }
 
 /** The bottom row of a card: owner on the left, due date on the right. */

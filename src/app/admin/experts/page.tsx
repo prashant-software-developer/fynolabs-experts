@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { can, canManageView, canSeeContact, visibleExpert } from "@/lib/auth/permissions";
 import { canOpenSection } from "@/lib/auth/sections";
 import { requireUser } from "@/lib/auth/session";
-import { AVAILABILITY, CV_CONSENT, DOMAINS, EXPERT_STATUSES, OUTREACH_STATUSES, PIPELINE_STAGES, SOURCE_CHANNELS, SOURCES, label } from "@/lib/constants";
+import { AVAILABILITY, CV_CONSENT, DOMAINS, EXPERT_STATUSES, OUTREACH_STATUSES, PIPELINE_STAGES, REJECT_REASONS, SOURCE_CHANNELS, SOURCES, label } from "@/lib/constants";
 import { todayIST } from "@/lib/crm/dates";
 import { expertFiltersToParams, hasExpertFilters, hrefWith, one, parseExpertFilters, type SearchParams } from "@/lib/filters";
 import { ago, fmtDate } from "@/lib/format";
@@ -21,6 +21,7 @@ import { getView, listViews, type ViewRow } from "@/lib/server/views";
 import { EXPERT_COLUMNS, PAGE_SIZES, configFromParams, hasViewParams, paramsFromConfig, parsePageSize, sameConfig, viewHref, EMPTY_CONFIG, type ColumnId } from "@/lib/views";
 import { and } from "drizzle-orm";
 import { BoardCard, BoardColumn, BoardEmpty, BoardMore, BoardScroller } from "@/components/crm/board";
+import { BoardDnd } from "@/components/crm/board-dnd";
 import { DueChip } from "@/components/crm/chips";
 import { ViewSwitch } from "@/components/crm/segments";
 import { Avatar, Person } from "@/components/ui/avatar";
@@ -585,14 +586,14 @@ function Board({ columns, sp, canEdit, role, here }: { columns: Awaited<ReturnTy
   if (!columns.some((c) => c.total)) {
     return <EmptyState size="page" title="No experts in this view" description="Try fewer filters or a shorter search." action={<ButtonLink href={hrefWith("/admin/experts", {}, { layout: "board" })}>Clear filters</ButtonLink>} />;
   }
-  return (
+  const board = (
     <BoardScroller label="Experts by status">
       {columns.map((col) => (
-        <BoardColumn key={col.status} label={label(col.status)} title={<StatusBadge value={col.status} />} count={col.total}>
+        <BoardColumn key={col.status} label={label(col.status)} title={<StatusBadge value={col.status} />} count={col.total} drop={canEdit ? { to: col.status } : undefined}>
           {col.rows.map((raw) => {
             const e = visibleExpert(role, raw);
             return (
-              <BoardCard key={e.id} className="space-y-2 p-3">
+              <BoardCard key={e.id} className="space-y-2 p-3" drag={canEdit ? { id: e.id, from: e.status, name: e.fullName } : undefined}>
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar name={e.fullName} size="md" />
                   <div className="min-w-0">
@@ -635,6 +636,13 @@ function Board({ columns, sp, canEdit, role, here }: { columns: Awaited<ReturnTy
       ))}
     </BoardScroller>
   );
+  return canEdit ? (
+    <BoardDnd action={setExpertStatus} field="status" returnTo={here}>
+      {board}
+    </BoardDnd>
+  ) : (
+    board
+  );
 }
 
 /** Pipelines layout: one column per stage (FynoLabs' stages), one card per person and job. */
@@ -642,12 +650,12 @@ function PipelineBoard({ columns, sp, canPipe, here, today }: { columns: Pipelin
   if (!columns.some((c) => c.total)) {
     return <EmptyState size="page" title="No job pipelines in this view yet" description="Add an expert to a job from their page, or tick people in the table and use Add to a job." action={<ButtonLink href="/admin/experts?layout=pipelines">Clear filters</ButtonLink>} />;
   }
-  return (
+  const board = (
     <BoardScroller label="Job pipelines">
       {columns.map((col) => (
-        <BoardColumn key={col.stage} label={col.label} title={<span className={col.stage === "rejected" ? "text-danger" : undefined}>{col.label}</span>} count={col.total}>
+        <BoardColumn key={col.stage} label={col.label} title={<span className={col.stage === "rejected" ? "text-danger" : undefined}>{col.label}</span>} count={col.total} drop={canPipe ? { to: col.stage } : undefined}>
           {col.rows.map((c) => (
-            <BoardCard key={c.id} className="space-y-2 p-3">
+            <BoardCard key={c.id} className="space-y-2 p-3" drag={canPipe ? { id: c.id, from: c.stage, name: `${c.expertName} · ${c.jobTitle}` } : undefined}>
               <div className="min-w-0">
                 <Link href={hrefWith("/admin/experts", sp, { view: c.expertId, ok: null, error: null })} scroll={false} className="block truncate text-sm font-medium text-foreground hover:text-primary" title={c.expertName}>
                   {c.expertName}
@@ -683,6 +691,18 @@ function PipelineBoard({ columns, sp, canPipe, here, today }: { columns: Pipelin
         </BoardColumn>
       ))}
     </BoardScroller>
+  );
+  return canPipe ? (
+    <BoardDnd
+      action={movePipelineStage}
+      field="stage"
+      returnTo={here}
+      ask={{ values: ["rejected"], field: "rejectReason", label: "Why rejected?", options: REJECT_REASONS.map((r) => ({ value: r, label: REJECT_REASON_LABELS[r] })) }}
+    >
+      {board}
+    </BoardDnd>
+  ) : (
+    board
   );
 }
 

@@ -18,6 +18,7 @@ import { contactsAt, visibleContact } from "@/lib/server/contacts";
 import { getListView, listListViews } from "@/lib/server/views";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { BoardCard, BoardCardFooter, BoardColumn, BoardEmpty, BoardScroller } from "@/components/crm/board";
+import { BoardDnd } from "@/components/crm/board-dnd";
 import { ContactStageChip, DueChip, Facts, PriorityDot, StageBar, StageChip } from "@/components/crm/chips";
 import { NewAccountFields, priorityOptions, stageOptions } from "@/components/crm/company-fields";
 import { ListViewTabs } from "@/components/crm/list-view-tabs";
@@ -469,13 +470,13 @@ function AccountPanel({ c, people, latest, today }: { c: CompanyRow; people: Awa
 }
 
 function Board({ view, sp, today, edit, here }: { view: ReturnType<typeof companyView>; sp: SearchParams; today: string; edit: boolean; here: string }) {
-  return (
+  const board = (
     <BoardScroller label="Accounts board">
       {view.lanes.map(({ lane, rows, due }) => (
-        <BoardColumn key={lane.key} label={lane.label} title={lane.label} count={rows.length} extra={due ? <span className="font-medium text-danger">{due} due</span> : null}>
+        <BoardColumn key={lane.key} label={lane.label} title={lane.label} count={rows.length} extra={due ? <span className="font-medium text-danger">{due} due</span> : null} drop={edit ? { to: lane.dropTo, has: lane.stages } : undefined}>
           {rows.length ? (
             rows.map((c) => (
-              <BoardCard key={c.id}>
+              <BoardCard key={c.id} drag={edit ? { id: c.id, from: c.stage, name: c.name } : undefined}>
                 <Link href={hrefWith("/admin/accounts", sp, { view: c.id, ok: null, error: null })} scroll={false} className="group block space-y-2.5">
                   <span className="flex items-center gap-2.5">
                     <OrgLogo name={c.name} domain={c.domain} size={28} />
@@ -513,5 +514,12 @@ function Board({ view, sp, today, edit, here }: { view: ReturnType<typeof compan
         </BoardColumn>
       ))}
     </BoardScroller>
+  );
+  return edit ? (
+    <BoardDnd action={setAccountStage} field="stage" returnTo={here}>
+      {board}
+    </BoardDnd>
+  ) : (
+    board
   );
 }

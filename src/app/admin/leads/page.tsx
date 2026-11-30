@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Building2, CalendarClock, Check, Download, ExternalLink, LayoutGrid, Link2, Mail, Plus, Rows3 } from "@/components/icons";
 import { BoardCard, BoardCardFooter, BoardColumn, BoardEmpty, BoardScroller } from "@/components/crm/board";
+import { BoardDnd } from "@/components/crm/board-dnd";
 import { Avatar } from "@/components/ui/avatar";
 import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { getDb } from "@/db/client";
@@ -185,15 +186,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </BulkBar>
         ) : null}
         {layout === "board" && all.length ? (
+          <BoardDnd action={setLeadStage} field="stage" returnTo={here}>
           <BoardScroller label="Leads board">
             {lanes.map((stage) => {
               const inLane = rows.filter((r) => r.stage === stage);
               const due = inLane.filter((r) => r.nextFollowUp && r.nextFollowUp <= today).length;
               return (
-                <BoardColumn key={stage} label={crmLabel(stage, "contact")} title={crmLabel(stage, "contact")} count={inLane.length} extra={due && stage !== "won" && stage !== "lost" ? <span className="font-medium text-danger">{due} due</span> : null}>
+                <BoardColumn key={stage} label={crmLabel(stage, "contact")} title={crmLabel(stage, "contact")} count={inLane.length} extra={due && stage !== "won" && stage !== "lost" ? <span className="font-medium text-danger">{due} due</span> : null} drop={edit ? { to: stage } : undefined}>
                   {inLane.length ? (
                     inLane.map((c) => (
-                      <BoardCard key={c.id}>
+                      <BoardCard key={c.id} drag={edit ? { id: c.id, from: c.stage, name: c.name } : undefined}>
                         <Link href={hrefWith("/admin/leads", sp, { view: c.id, ok: null, error: null })} scroll={false} className="group block space-y-2.5">
                           <span className="flex items-center gap-2.5">
                             <Avatar name={c.name} size="lg" />
@@ -232,6 +234,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               );
             })}
           </BoardScroller>
+          </BoardDnd>
         ) : paged.rows.length ? (
           <>
             <Table sticky>
