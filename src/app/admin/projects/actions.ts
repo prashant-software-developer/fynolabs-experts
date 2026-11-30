@@ -73,7 +73,16 @@ export async function saveDocumentsForm(fd: FormData) {
     const user = await authorizeIn("projects", "projects.manage");
     const db = await getDb();
     const back = returnPath(fd, `${BACK}/${id}?tab=documents`);
-    const rows = rowsOf(fd, ["title", "kind", "requiredStage", "expiresAfterDays"]).map((x) => ({ id: x.id, remove: x.remove, title: x.title, kind: x.kind || "nda", requiredStage: x.requiredStage || "selected", expiresAfterDays: x.expiresAfterDays }));
+    const rows = rowsOf(fd, ["title", "kind", "requiredStage", "expiresAfterDays", "templateId", "fields"]).map((x) => ({
+      id: x.id,
+      remove: x.remove,
+      title: x.title,
+      kind: x.kind || "nda",
+      requiredStage: x.requiredStage || "selected",
+      expiresAfterDays: x.expiresAfterDays,
+      templateId: x.templateId || null,
+      fields: x.fields,
+    }));
     const r = await saveDocuments(db, id, rows, user);
     if (!r.ok) flash(back, "error", r.reason);
     flash(back, "ok", "Required documents saved.", { edit: null });

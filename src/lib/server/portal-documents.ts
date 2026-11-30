@@ -1,7 +1,14 @@
 // Expert portal: documents to sign (NDA, consent, contractor agreement, ...). A template marked
 // required_for_all is due from every expert until they sign it; anything the team sends one expert is
 // an expert_documents row. A document is addressed by a "ref": t-<template id> for a required
-// template the expert hasn't opened yet, d-<expert_documents id> for their own row.
+// template the expert hasn't opened yet, d-<expert_documents id> for their own row, p-<project_documents
+// id> for a project's document (an SOW) they have reached the stage for and not opened yet.
+//
+// Project documents (30 Nov 2026): a project lists the documents each person signs for it (an SOW), with
+// a template, the pipeline stage that brings it up and the project's own values for its placeholders.
+// Once someone reaches that stage on a role linked to the project, it is on their Documents page; they
+// sign the NDA first, and opening it then issues their copy with a number (SOW-PDFQA-0001). They can
+// decline it. A change to the template or the project's values is a new version (Sign new version).
 //
 // Signing: a text template is filled with the expert's details ({{placeholders}}), its "☐" lines
 // become boxes to tick, and the text as signed is kept with its SHA-256. A PDF is signed by typing
@@ -14,8 +21,8 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import type { DB } from "@/db/client";
 import { rowsOf } from "@/db/client";
-import { documentTemplates, expertDetails, expertDocuments, expertFiles, experts } from "@/db/schema";
-import { DOCUMENT_KINDS, isOneOf } from "@/lib/constants";
+import { applications, documentTemplates, expertDetails, expertDocuments, expertFiles, experts, jobs, projectDocuments, projects } from "@/db/schema";
+import { DOCUMENT_KINDS, PIPELINE_STAGES, isOneOf } from "@/lib/constants";
 import { daysBetween, isIsoDate, todayIST } from "@/lib/crm/dates";
 import { fmtDate } from "@/lib/format";
 import { cleanLongText, cleanText, normalizeEmail, toInt } from "@/lib/normalize";
@@ -45,11 +52,11 @@ export const TEMPLATE_TEXT_HELP =
 
 // ---------------------------------------------------------------- refs and the to-do list
 
-export type DocRef = { kind: "t" | "d"; id: string };
+export type DocRef = { kind: "t" | "d" | "p"; id: string };
 
 export function parseRef(ref: string | null | undefined): DocRef | null {
-  const m = /^([td])-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(ref ?? "").trim());
-  return m ? { kind: m[1].toLowerCase() as "t" | "d", id: m[2].toLowerCase() } : null;
+  const m = /^([tdp])-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(ref ?? "").trim());
+  return m ? { kind: m[1].toLowerCase() as "t" | "d" | "p", id: m[2].toLowerCase() } : null;
 }
 
 export type DocumentToSign = {
@@ -59,6 +66,10 @@ export type DocumentToSign = {
   dueOn: string | null;
   /** A new version of a document they signed before: that earlier signature (it stays on record). */
   replaces?: { ref: string; signedAt: Date | null };
+  /** A project's document (SOW): the project it is for. */
+  project?: string;
+  /** What they sign before this one (the NDA), when that is still to do. */
+  waitsFor?: string;
 };
 
 /**
@@ -66,7 +77,7 @@ export type DocumentToSign = {
  * earlier version: the team changed the text since), then rows sent to them.
  */
 export async function documentsToSign(db: DB, expertId: string): Promise<DocumentToSign[]> {
-  const [templates, rows] = await Promise.all([
+  const [templates, rows, due] = await Promise.all([
     db
       .select({ id: documentTemplates.id, title: documentTemplates.title, kind: documentTemplates.kind, body: documentTemplates.body, version: templateVersion })
       .from(documentTemplates)
@@ -83,14 +94,20 @@ export async function documentsToSign(db: DB, expertId: string): Promise<Documen
         signedAt: expertDocuments.signedAt,
         signedFields: expertDocuments.signedFields,
         signedBody: expertDocuments.signedBody,
+        projectDocumentId: expertDocuments.projectDocumentId,
+        projectName: projects.name,
       })
       .from(expertDocuments)
-      .where(and(eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, ["sent", "signed"])))
+      .leftJoin(projectDocuments, eq(projectDocuments.id, expertDocuments.projectDocumentId))
+      .leftJoin(projects, eq(projects.id, projectDocuments.projectId))
+      .where(and(eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, ["sent", "signed", "declined"])))
       .orderBy(asc(expertDocuments.createdAt)),
+    projectDocumentsDue(db, expertId),
   ]);
   const fromTemplates: DocumentToSign[] = [];
   for (const t of templates) {
-    const own = rows.filter((r) => r.templateId === t.id);
+    // A project's copy of a template is that project's document, not this one.
+    const own = rows.filter((r) => r.templateId === t.id && !r.projectDocumentId && r.status !== "declined");
     const item = { ref: `t-${t.id}`, title: t.title, kind: t.kind, dueOn: null };
     if (!own.length) fromTemplates.push(item);
     else if (own.some((r) => r.status === "sent")) continue; // listed below, as sent by the team
@@ -99,8 +116,21 @@ export async function documentsToSign(db: DB, expertId: string): Promise<Documen
       fromTemplates.push({ ...item, replaces: { ref: `d-${last.id}`, signedAt: last.signedAt } });
     }
   }
-  const sent = rows.filter((r) => r.status === "sent").map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, dueOn: r.dueOn }));
-  return [...fromTemplates, ...sent];
+  // Project documents (SOWs): the NDA comes first.
+  const waitsFor = fromTemplates.find((d) => d.kind === "nda")?.title;
+  const fromProjects: DocumentToSign[] = [];
+  for (const d of due) {
+    const own = rows.filter((r) => r.projectDocumentId === d.pd.id);
+    if (own.some((r) => r.status === "sent" || r.status === "declined")) continue; // sent: listed below; declined: their choice
+    const item: DocumentToSign = { ref: `p-${d.pd.id}`, title: d.pd.title, kind: d.pd.kind, dueOn: null, project: d.project.name, ...(waitsFor ? { waitsFor } : {}) };
+    const signed = latestSignedFirst(own);
+    if (!signed.length) fromProjects.push(item);
+    else if (signed.every((r) => onEarlierVersion(r, versionOf(d)))) fromProjects.push({ ...item, replaces: { ref: `d-${signed[0].id}`, signedAt: signed[0].signedAt } });
+  }
+  const sent = rows
+    .filter((r) => r.status === "sent")
+    .map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, dueOn: r.dueOn, ...(r.projectName ? { project: r.projectName, ...(waitsFor ? { waitsFor } : {}) } : {}) }));
+  return [...fromTemplates, ...fromProjects, ...sent];
 }
 
 export async function documentsToSignCount(db: DB, expertId: string): Promise<number> {
@@ -112,6 +142,8 @@ export type SignedListItem = {
   title: string;
   kind: string;
   signedAt: Date | null;
+  /** A project's document: the project it is for. */
+  project?: string;
   /** The document changed since they signed: the new version to sign (its ref). */
   newVersion: string | null;
   /** They signed the same document again later (a newer version): this one stays on record. */
@@ -123,21 +155,197 @@ export async function ownDocuments(db: DB, expertId: string) {
   const [toSign, signedRows] = await Promise.all([
     documentsToSign(db, expertId),
     db
-      .select({ id: expertDocuments.id, title: expertDocuments.title, kind: expertDocuments.kind, signedAt: expertDocuments.signedAt, templateId: expertDocuments.templateId })
+      .select({
+        id: expertDocuments.id,
+        title: expertDocuments.title,
+        kind: expertDocuments.kind,
+        status: expertDocuments.status,
+        signedAt: expertDocuments.signedAt,
+        declinedAt: expertDocuments.declinedAt,
+        templateId: expertDocuments.templateId,
+        projectDocumentId: expertDocuments.projectDocumentId,
+        projectName: projects.name,
+      })
       .from(expertDocuments)
-      .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.status, "signed")))
+      .leftJoin(projectDocuments, eq(projectDocuments.id, expertDocuments.projectDocumentId))
+      .leftJoin(projects, eq(projects.id, projectDocuments.projectId))
+      .where(and(eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, ["signed", "declined"])))
       .orderBy(sql`${expertDocuments.signedAt} desc nulls last`, desc(expertDocuments.createdAt)),
   ]);
   const updates = new Map(toSign.filter((d) => d.replaces).map((d) => [d.replaces!.ref, d.ref]));
   const seen = new Set<string>();
-  const signed: SignedListItem[] = signedRows.map((r) => {
-    const later = r.templateId ? seen.has(r.templateId) : false;
-    if (r.templateId) seen.add(r.templateId);
-    const ref = `d-${r.id}`;
-    return { ref, title: r.title, kind: r.kind, signedAt: r.signedAt, newVersion: later ? null : (updates.get(ref) ?? null), earlier: later };
-  });
+  const signed: SignedListItem[] = signedRows
+    .filter((r) => r.status === "signed")
+    .map((r) => {
+      // One line of documents per template (or per project document): the latest signature leads it.
+      const key = r.projectDocumentId ? `p-${r.projectDocumentId}` : r.templateId;
+      const later = key ? seen.has(key) : false;
+      if (key) seen.add(key);
+      const ref = `d-${r.id}`;
+      return { ref, title: r.title, kind: r.kind, signedAt: r.signedAt, ...(r.projectName ? { project: r.projectName } : {}), newVersion: later ? null : (updates.get(ref) ?? null), earlier: later };
+    });
+  const declined = signedRows
+    .filter((r) => r.status === "declined")
+    .map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, declinedAt: r.declinedAt, project: r.projectName ?? null }));
   const done = signed.filter((d) => !d.newVersion && !d.earlier).length;
-  return { toSign, signed, done, total: toSign.length + done };
+  return { toSign, signed, declined, done, total: toSign.length + done };
+}
+
+// ---------------------------------------------------------------- project documents (SOWs)
+
+const stageRank = (s: string) => (PIPELINE_STAGES as readonly string[]).indexOf(s);
+/** No new project documents once someone is out of the pipeline. */
+const OUT_OF_PIPELINE = new Set(["ended", "rejected"]);
+const NUMBER_PREFIX: Record<string, string> = { agreement: "SOW", nda: "NDA", compliance: "DOC", other: "DOC" };
+
+type ProjectDue = {
+  pd: { id: string; title: string; kind: string; requiredStage: string; fields: Record<string, string> };
+  project: { id: string; code: string; name: string };
+  template: { id: string; body: string | null; version: string };
+  applicationId: string;
+  stage: string;
+};
+
+/**
+ * The project documents (with an active template) someone has reached the stage for: one per document,
+ * from their furthest application to a role linked to the project. Closed projects issue nothing new.
+ */
+async function projectDocumentsDue(db: DB, expertId: string, onlyId?: string): Promise<ProjectDue[]> {
+  if (!isUuid(expertId)) return [];
+  const rows = await db
+    .select({
+      pdId: projectDocuments.id,
+      pdTitle: projectDocuments.title,
+      pdKind: projectDocuments.kind,
+      requiredStage: projectDocuments.requiredStage,
+      fields: projectDocuments.fields,
+      projectId: projects.id,
+      code: projects.code,
+      projectName: projects.name,
+      projectStatus: projects.status,
+      templateId: documentTemplates.id,
+      body: documentTemplates.body,
+      version: templateVersion,
+      applicationId: applications.id,
+      stage: applications.stage,
+    })
+    .from(applications)
+    .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .innerJoin(projects, eq(projects.id, jobs.projectId))
+    .innerJoin(projectDocuments, eq(projectDocuments.projectId, projects.id))
+    .innerJoin(documentTemplates, eq(documentTemplates.id, projectDocuments.templateId))
+    .where(and(eq(applications.expertId, expertId), eq(documentTemplates.active, true), onlyId ? eq(projectDocuments.id, onlyId) : undefined))
+    .orderBy(asc(projectDocuments.position), asc(projectDocuments.createdAt));
+  const best = new Map<string, ProjectDue>();
+  for (const r of rows) {
+    if (r.projectStatus === "closed" || OUT_OF_PIPELINE.has(r.stage) || stageRank(r.stage) < stageRank(r.requiredStage)) continue;
+    const prev = best.get(r.pdId);
+    if (prev && stageRank(prev.stage) >= stageRank(r.stage)) continue;
+    best.set(r.pdId, {
+      pd: { id: r.pdId, title: r.pdTitle, kind: r.pdKind, requiredStage: r.requiredStage, fields: r.fields ?? {} },
+      project: { id: r.projectId, code: r.code, name: r.projectName },
+      template: { id: r.templateId, body: r.body, version: r.version },
+      applicationId: r.applicationId,
+      stage: r.stage,
+    });
+  }
+  return [...best.values()];
+}
+
+/** The project's values that are terms (everything but the number prefix), in a stable order. */
+const termFields = (fields: Record<string, string>) =>
+  Object.keys(fields)
+    .filter((k) => k !== "number_prefix")
+    .sort()
+    .map((k) => [k, fields[k]]);
+
+/** A project document's version: its template's version and the project's values (a new rate or lead is a new version). */
+function versionOf(d: { pd: { fields: Record<string, string> }; template: { version: string; body: string | null } }) {
+  return { version: sha256(`${d.template.version}|${JSON.stringify(termFields(d.pd.fields))}`), body: d.template.body };
+}
+
+/** SOW-PDFQA: the project's own prefix (number_prefix), or the kind's prefix and the project code. */
+function numberPrefix(d: ProjectDue): string {
+  const own = String(d.pd.fields.number_prefix ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]+/g, "")
+    .replace(/^-+|-+$/g, "");
+  const code = d.project.code.toUpperCase().replace(/[^A-Z0-9]+/g, "");
+  return own || `${NUMBER_PREFIX[d.pd.kind] ?? "DOC"}-${code}`;
+}
+
+/** Their live copies of one project document (sent, signed, declined), newest first. */
+async function ownProjectRows(db: DB, expertId: string, projectDocumentId: string) {
+  return db
+    .select({ id: expertDocuments.id, status: expertDocuments.status, signedAt: expertDocuments.signedAt, signedFields: expertDocuments.signedFields, signedBody: expertDocuments.signedBody })
+    .from(expertDocuments)
+    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.projectDocumentId, projectDocumentId), inArray(expertDocuments.status, ["sent", "signed", "declined"])))
+    .orderBy(desc(expertDocuments.createdAt));
+}
+
+/** The NDA they still have to sign (or sign again) before any project document, if any. */
+async function ndaFirst(db: DB, expertId: string): Promise<string | null> {
+  const todo = await documentsToSign(db, expertId);
+  return todo.find((d) => d.ref.startsWith("t-") && d.kind === "nda")?.title ?? null;
+}
+
+/** When they signed the NDA now in force (the date the SOW names). */
+async function ndaSignedOn(db: DB, expertId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ signedAt: expertDocuments.signedAt })
+    .from(expertDocuments)
+    .innerJoin(documentTemplates, eq(documentTemplates.id, expertDocuments.templateId))
+    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.status, "signed"), eq(expertDocuments.kind, "nda"), eq(documentTemplates.requiredForAll, true), sql`${expertDocuments.projectDocumentId} is null`))
+    .orderBy(sql`${expertDocuments.signedAt} desc nulls last`)
+    .limit(1);
+  return row?.signedAt ? signingDate(row.signedAt).date : null;
+}
+
+/** Issues their copy (status sent) with the next number; returns its id (theirs already open, if two requests race). */
+async function issueProjectDocument(db: DB, expertId: string, d: ProjectDue, now: Date = new Date()): Promise<string | null> {
+  const prefix = numberPrefix(d);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [last] = rowsOf<{ n: number | string | null }>(
+      await db.execute(sql`select max(substring(doc_number from '[0-9]+$')::int) as n from hub.expert_documents where doc_number like ${`${prefix}-%`}`),
+    );
+    const number = `${prefix}-${String(Number(last?.n ?? 0) + 1).padStart(4, "0")}`;
+    try {
+      const [row] = await db
+        .insert(expertDocuments)
+        .values({ expertId, applicationId: d.applicationId, projectDocumentId: d.pd.id, templateId: d.template.id, kind: d.pd.kind, title: d.pd.title, status: "sent", sentAt: now, docNumber: number, createdBy: PORTAL_EMAIL, updatedBy: PORTAL_EMAIL, createdAt: now, updatedAt: now })
+        .returning({ id: expertDocuments.id });
+      await logActivity(db, { entityType: "expert", entityId: expertId, actor: PORTAL_ACTOR, action: "document_issued", detail: { documentId: row.id, projectDocumentId: d.pd.id, number } });
+      return row.id;
+    } catch {
+      // Their copy was issued in the meantime, or the number was just taken: use theirs, or try the next number.
+      const [open] = await db
+        .select({ id: expertDocuments.id })
+        .from(expertDocuments)
+        .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.projectDocumentId, d.pd.id), eq(expertDocuments.status, "sent")))
+        .limit(1);
+      if (open) return open.id;
+    }
+  }
+  return null;
+}
+
+/** Fills only the placeholders named in `values` (the rest are filled when signing). */
+function fillKnown(body: string, values: Record<string, string>): string {
+  return body.replace(TOKEN, (m, k: string) => {
+    const v = values[k.toLowerCase()];
+    return v != null && v !== "" ? v : m;
+  });
+}
+
+type ProjectInfo = { name: string; code: string; number: string | null; values: Record<string, string>; version: string };
+
+/** What a project document fills in before signing: the project's values, its number and the NDA date. */
+async function projectInfo(db: DB, expertId: string, d: Omit<ProjectDue, "applicationId" | "stage">, number: string | null): Promise<ProjectInfo> {
+  const values: Record<string, string> = { ...Object.fromEntries(termFields(d.pd.fields)), project_name: d.project.name, project_code: d.project.code };
+  if (number) values.sow_number = number;
+  const nda = await ndaSignedOn(db, expertId);
+  if (nda) values.nda_date = nda;
+  return { name: d.project.name, code: d.project.code, number, values, version: versionOf(d).version };
 }
 
 // ---------------------------------------------------------------- dates
@@ -342,6 +550,8 @@ export type SignerProfile = {
   addressLine1: string | null;
   addressLine2: string | null;
   postalCode: string | null;
+  phone: string | null;
+  timezone: string | null;
 };
 
 export async function signerProfile(db: DB, expertId: string): Promise<SignerProfile | null> {
@@ -356,6 +566,8 @@ export async function signerProfile(db: DB, expertId: string): Promise<SignerPro
       addressLine1: expertDetails.addressLine1,
       addressLine2: expertDetails.addressLine2,
       postalCode: expertDetails.postalCode,
+      phone: experts.phone,
+      timezone: experts.timezone,
     })
     .from(experts)
     .leftJoin(expertDetails, eq(expertDetails.expertId, experts.id))
@@ -405,7 +617,7 @@ export const RELATIONS = [
 ];
 
 const AUTO_KEYS = new Set(["full_name", "email", "date", "day", "month", "year"]);
-const FIELD_ORDER = ["relation", "parent_name", "age", "address", "city", "country"];
+const FIELD_ORDER = ["relation", "parent_name", "age", "address", "city", "country", "phone", "time_zone"];
 const FIELD_MISSING: Record<string, string> = {
   relation: "Choose son, daughter or spouse.",
   parent_name: "Type their full name.",
@@ -413,6 +625,8 @@ const FIELD_MISSING: Record<string, string> = {
   address: "Add your home address.",
   city: "Add your city.",
   country: "Add your country.",
+  phone: "Add your phone number.",
+  time_zone: "Add your time zone.",
 };
 
 function fieldFor(key: string, p: SignerProfile): SignField {
@@ -429,6 +643,10 @@ function fieldFor(key: string, p: SignerProfile): SignField {
       return { key, label: "City", input: "text", value: p.city ?? "", maxLength: 80, autoComplete: "address-level2" };
     case "country":
       return { key, label: "Country", input: "text", value: p.country ?? "", maxLength: 80, autoComplete: "country-name" };
+    case "phone":
+      return { key, label: "Phone", input: "text", value: p.phone ?? "", maxLength: 40, autoComplete: "tel", hint: "With the country code, e.g. +91 98765 43210." };
+    case "time_zone":
+      return { key, label: "Time zone", input: "text", value: p.timezone ?? "", maxLength: 80, hint: "e.g. India (IST, UTC+5:30)." };
     default:
       return { key, label: humanizeKey(key), input: "text", value: "", maxLength: 300 };
   }
@@ -540,6 +758,10 @@ type Found = {
   replaces?: { ref: string; signedAt: Date | null } | null;
   /** A signed row whose document changed since: the new version to sign. */
   newVersion?: string | null;
+  /** A project's document (SOW): its project, number and the values filled in before signing. */
+  project?: ProjectInfo | null;
+  /** What they sign before this one (the NDA), while that is still to do. */
+  waitsFor?: string | null;
 };
 
 /** Their live rows for one template (sent or signed), newest first. */
@@ -547,7 +769,7 @@ async function ownTemplateRows(db: DB, expertId: string, templateId: string) {
   return db
     .select({ id: expertDocuments.id, status: expertDocuments.status, signedAt: expertDocuments.signedAt, signedFields: expertDocuments.signedFields, signedBody: expertDocuments.signedBody })
     .from(expertDocuments)
-    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.templateId, templateId), inArray(expertDocuments.status, [...LIVE])))
+    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.templateId, templateId), inArray(expertDocuments.status, [...LIVE]), sql`${expertDocuments.projectDocumentId} is null`))
     .orderBy(desc(expertDocuments.createdAt));
 }
 
@@ -575,13 +797,35 @@ async function findDocument(db: DB, expertId: string, ref: string): Promise<Foun
     if (!askedForAll(t)) return null;
     return { ref: `t-${t.id}`, row: null, template: t };
   }
+  if (r.kind === "p") {
+    // A project's document: their open copy, or their signature on this version, or (once the NDA is
+    // signed) a new copy issued now. Until then it shows, without a number, waiting for the NDA.
+    const own = await ownProjectRows(db, expertId, r.id);
+    const sent = own.find((o) => o.status === "sent");
+    if (sent) return { redirect: `d-${sent.id}` };
+    const [due] = await projectDocumentsDue(db, expertId, r.id);
+    const signed = latestSignedFirst(own);
+    const current = due ? signed.find((o) => !onEarlierVersion(o, versionOf(due))) : signed[0];
+    if (current) return { redirect: `d-${current.id}` };
+    const declined = own.find((o) => o.status === "declined");
+    if (!due) return declined ? { redirect: `d-${declined.id}` } : null;
+    if (declined && !signed.length) return { redirect: `d-${declined.id}` };
+    const t = await templateRow(db, due.template.id);
+    if (!t) return null;
+    const replaces = signed.length ? { ref: `d-${signed[0].id}`, signedAt: signed[0].signedAt } : null;
+    const waitsFor = await ndaFirst(db, expertId);
+    if (waitsFor) return { ref: `p-${due.pd.id}`, row: null, template: t, project: await projectInfo(db, expertId, due, null), waitsFor, replaces };
+    const id = await issueProjectDocument(db, expertId, due);
+    return id ? { redirect: `d-${id}` } : null;
+  }
   const [row] = await db
     .select()
     .from(expertDocuments)
-    .where(and(eq(expertDocuments.id, r.id), eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, [...LIVE])))
+    .where(and(eq(expertDocuments.id, r.id), eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, [...LIVE, "declined"])))
     .limit(1);
   if (!row) return null;
   const template = row.templateId ? await templateRow(db, row.templateId) : null;
+  if (row.projectDocumentId) return projectRow(db, expertId, row, template);
   let newVersion: string | null = null;
   if (row.status === "signed" && askedForAll(template) && onEarlierVersion(row, template)) {
     const own = await ownTemplateRows(db, expertId, template.id);
@@ -589,6 +833,29 @@ async function findDocument(db: DB, expertId: string, ref: string): Promise<Foun
     if (!settled) newVersion = `t-${template.id}`;
   }
   return { ref: `d-${row.id}`, row, template, newVersion };
+}
+
+/** One of their copies of a project document, with the project's values, the NDA it waits for and any newer version. */
+async function projectRow(db: DB, expertId: string, row: DocRow, template: TemplateRow | null): Promise<Found> {
+  const [pd] = await db
+    .select({ id: projectDocuments.id, title: projectDocuments.title, kind: projectDocuments.kind, requiredStage: projectDocuments.requiredStage, fields: projectDocuments.fields, projectId: projects.id, code: projects.code, name: projects.name })
+    .from(projectDocuments)
+    .innerJoin(projects, eq(projects.id, projectDocuments.projectId))
+    .where(eq(projectDocuments.id, row.projectDocumentId!))
+    .limit(1);
+  const base: Found = { ref: `d-${row.id}`, row, template };
+  if (!pd || !template) return base;
+  const d = { pd: { id: pd.id, title: pd.title, kind: pd.kind, requiredStage: pd.requiredStage, fields: pd.fields ?? {} }, project: { id: pd.projectId, code: pd.code, name: pd.name }, template: { id: template.id, body: template.body, version: template.version } };
+  const project = await projectInfo(db, expertId, d, row.docNumber);
+  if (row.status === "sent") return { ...base, project, waitsFor: await ndaFirst(db, expertId) };
+  let newVersion: string | null = null;
+  if (row.status === "signed" && template.active && onEarlierVersion(row, versionOf(d))) {
+    const [due] = await projectDocumentsDue(db, expertId, pd.id);
+    const own = await ownProjectRows(db, expertId, pd.id);
+    const settled = own.some((o) => o.status === "sent" || (o.status === "signed" && !onEarlierVersion(o, versionOf(d))));
+    if (due && !settled) newVersion = `p-${pd.id}`;
+  }
+  return { ...base, project, newVersion };
 }
 
 export type DocFile = { id: string | null; filename: string; mime: string; size: number | null; pdf: boolean };
@@ -602,7 +869,7 @@ export type PortalDocument = {
   kind: string;
   description: string | null;
   dueOn: string | null;
-  status: "to_sign" | "signed";
+  status: "to_sign" | "signed" | "declined";
   /** text: `body` holds the text to sign (or, once signed, the text as signed). pdf / file: see `original`. */
   format: "text" | "pdf" | "file" | "missing";
   body: string | null;
@@ -623,6 +890,11 @@ export type PortalDocument = {
   replaces: { ref: string; signedAt: Date | null } | null;
   /** Signed: the document changed since, and this is the new version to sign (its ref). */
   newVersion: string | null;
+  /** A project's document (SOW): the project and its number (null until issued). */
+  project: { name: string; number: string | null } | null;
+  /** What they sign before this one (the NDA), while that is still to do. */
+  waitsFor: string | null;
+  declinedAt: Date | null;
 };
 
 const isPdfFile = (filename: string, mime: string | null) => mime === "application/pdf" || /\.pdf$/i.test(filename);
@@ -640,6 +912,7 @@ async function fileInfo(db: DB, fileId: string, expertId: string): Promise<DocFi
 async function describe(db: DB, expertId: string, found: Found): Promise<PortalDocument> {
   const { row, template: t } = found;
   const signed = row?.status === "signed";
+  const declined = row?.status === "declined";
   const fromRow = row?.fileId ? await fileInfo(db, row.fileId, expertId) : null;
   const original = fromRow ?? (t?.hasPdf ? { id: null, filename: t.filename ?? "document.pdf", mime: "application/pdf", size: t.size, pdf: true } : null);
   const signedCopy = row?.signedFileId ? await fileInfo(db, row.signedFileId, expertId) : null;
@@ -654,7 +927,7 @@ async function describe(db: DB, expertId: string, found: Found): Promise<PortalD
   } else if (original) format = original.pdf ? "pdf" : "file";
   else if (t?.body?.trim()) {
     format = "text";
-    body = t.body;
+    body = found.project ? fillKnown(t.body, found.project.values) : t.body;
   }
   return {
     ref: found.ref,
@@ -664,7 +937,7 @@ async function describe(db: DB, expertId: string, found: Found): Promise<PortalD
     kind: row?.kind ?? t?.kind ?? "other",
     description: t?.description ?? null,
     dueOn: row?.dueOn ?? null,
-    status: signed ? "signed" : "to_sign",
+    status: signed ? "signed" : declined ? "declined" : "to_sign",
     format,
     body,
     original,
@@ -675,9 +948,12 @@ async function describe(db: DB, expertId: string, found: Found): Promise<PortalD
     signMethod: row?.signMethod ?? null,
     signedHash: row?.signedHash ?? null,
     signedIp: row?.signedIp ?? null,
-    templateVersion: t?.version ?? null,
+    templateVersion: found.project ? found.project.version : (t?.version ?? null),
     replaces: found.replaces ?? null,
     newVersion: found.newVersion ?? null,
+    project: found.project ? { name: found.project.name, number: found.project.number } : null,
+    waitsFor: found.waitsFor ?? null,
+    declinedAt: row?.declinedAt ?? null,
   };
 }
 
@@ -814,6 +1090,8 @@ export async function signDocument(db: DB, expertId: string, ref: string, input:
   const doc = await documentForExpert(db, expertId, ref);
   if (!doc || "redirect" in doc) return failed("We couldn't find this document. Open it again from your Documents page.");
   if (doc.status === "signed") return failed("You've already signed this document.");
+  if (doc.status === "declined") return failed("You declined this document. Open it again to sign it after all.");
+  if (doc.waitsFor || (doc.project && !doc.id)) return failed(`Sign the ${doc.waitsFor ?? "NDA"} first, then this one.`);
   if (doc.format === "missing") return failed(`This document isn't ready to sign yet. Write to ${CONTACT()} if you need it.`);
   const profile = await signerProfile(db, expertId);
   if (!profile) return failed("We couldn't find your profile. Sign out and in again.");
@@ -869,6 +1147,8 @@ export async function uploadSignedCopy(
   const doc = await documentForExpert(db, expertId, ref);
   if (!doc || "redirect" in doc) return { ok: false, reason: "We couldn't find this document. Open it again from your Documents page." };
   if (doc.status === "signed") return { ok: false, reason: "You've already signed this document." };
+  if (doc.status === "declined") return { ok: false, reason: "You declined this document. Open it again to sign it after all." };
+  if (doc.waitsFor || (doc.project && !doc.id)) return { ok: false, reason: `Sign the ${doc.waitsFor ?? "NDA"} first, then this one.` };
   if (doc.format !== "pdf" && doc.format !== "file") return { ok: false, reason: "This document is signed on the page: type your name above." };
   const name = cleanText(input.name, 200);
   if (!validName(name)) return { ok: false, reason: "Type your full legal name." };
@@ -898,6 +1178,39 @@ export async function uploadSignedCopy(
   }
   await recordSigning(db, expertId, id, doc, "upload");
   return { ok: true, ref: `d-${id}`, id };
+}
+
+/** A project's document they don't want to sign (each project's SOW may be declined). The team sees it as declined. */
+export async function declineDocument(db: DB, expertId: string, ref: string, reason: string | null, now: Date = new Date()): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const doc = await documentForExpert(db, expertId, ref);
+  if (!doc || "redirect" in doc || !doc.id || !doc.project || doc.status !== "to_sign") return { ok: false, reason: "Only a project's document you haven't signed can be declined." };
+  const hit = await db
+    .update(expertDocuments)
+    .set({ status: "declined", declinedAt: now, updatedAt: now, updatedBy: PORTAL_EMAIL })
+    .where(and(eq(expertDocuments.id, doc.id), eq(expertDocuments.expertId, expertId), eq(expertDocuments.status, "sent")))
+    .returning({ id: expertDocuments.id });
+  if (!hit.length) return { ok: false, reason: "This document changed in the meantime. Open your Documents page again." };
+  await addTimeline(db, { expertId, kind: "document", summary: `${doc.title}${doc.project.number ? ` (${doc.project.number})` : ""}: declined in the portal`, by: PORTAL_EMAIL });
+  await logActivity(db, { entityType: "expert", entityId: expertId, actor: PORTAL_ACTOR, action: "document_declined", detail: { documentId: doc.id, reason: cleanText(reason, 500) } });
+  return { ok: true };
+}
+
+/** Changed their mind: a declined project document is open to sign again (same number). */
+export async function reopenDocument(db: DB, expertId: string, ref: string, now: Date = new Date()): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
+  const doc = await documentForExpert(db, expertId, ref);
+  if (!doc || "redirect" in doc || !doc.id || doc.status !== "declined") return { ok: false, reason: "We couldn't find this document. Open it again from your Documents page." };
+  try {
+    const hit = await db
+      .update(expertDocuments)
+      .set({ status: "sent", declinedAt: null, updatedAt: now, updatedBy: PORTAL_EMAIL })
+      .where(and(eq(expertDocuments.id, doc.id), eq(expertDocuments.expertId, expertId), eq(expertDocuments.status, "declined")))
+      .returning({ id: expertDocuments.id });
+    if (!hit.length) return { ok: false, reason: "This document changed in the meantime. Open your Documents page again." };
+  } catch {
+    return { ok: false, reason: "You already have this document open to sign. Open your Documents page again." };
+  }
+  await logActivity(db, { entityType: "expert", entityId: expertId, actor: PORTAL_ACTOR, action: "document_reopened", detail: { documentId: doc.id } });
+  return { ok: true, ref: `d-${doc.id}` };
 }
 
 // ---------------------------------------------------------------- the printable record (expert and team)
@@ -1187,6 +1500,103 @@ export async function deleteTemplate(db: DB, actor: Actor, id: string): Promise<
 }
 
 /** Active templates, for the Send form. */
+export type ProjectDocumentState = "not_opened" | "issued" | "opened" | "signed" | "earlier" | "declined";
+
+export type ProjectDocumentPerson = {
+  expertId: string;
+  name: string;
+  role: string;
+  stage: string;
+  documentId: string | null;
+  number: string | null;
+  state: ProjectDocumentState;
+  /** When it was signed, declined, opened or issued (whichever the state is about). */
+  at: Date | null;
+};
+
+export const PROJECT_DOCUMENT_STATE_LABELS: Record<ProjectDocumentState, string> = {
+  not_opened: "Not opened yet",
+  issued: "Issued, not opened",
+  opened: "Opened, not signed",
+  signed: "Signed",
+  earlier: "Signed an earlier version",
+  declined: "Declined",
+};
+
+/**
+ * Team: for each of a project's documents that has a template, everyone who has reached its stage on a
+ * role in the project (or has a copy), and where their copy stands. "Not opened yet": due, but they
+ * haven't opened their Documents page since (or still have the NDA to sign), so no copy or number yet.
+ */
+export async function projectDocumentTracker(db: DB, projectId: string) {
+  if (!isUuid(projectId)) return [];
+  const pds = await db
+    .select({ id: projectDocuments.id, title: projectDocuments.title, requiredStage: projectDocuments.requiredStage, fields: projectDocuments.fields, templateTitle: documentTemplates.title, body: documentTemplates.body, version: templateVersion })
+    .from(projectDocuments)
+    .innerJoin(documentTemplates, eq(documentTemplates.id, projectDocuments.templateId))
+    .where(eq(projectDocuments.projectId, projectId))
+    .orderBy(asc(projectDocuments.position), asc(projectDocuments.createdAt));
+  if (!pds.length) return [];
+  const [apps, copies] = await Promise.all([
+    db
+      .select({ expertId: applications.expertId, name: experts.fullName, stage: applications.stage, role: jobs.title })
+      .from(applications)
+      .innerJoin(jobs, eq(jobs.id, applications.jobId))
+      .innerJoin(experts, eq(experts.id, applications.expertId))
+      .where(eq(jobs.projectId, projectId)),
+    db
+      .select({
+        id: expertDocuments.id,
+        expertId: expertDocuments.expertId,
+        name: experts.fullName,
+        projectDocumentId: expertDocuments.projectDocumentId,
+        status: expertDocuments.status,
+        number: expertDocuments.docNumber,
+        signedAt: expertDocuments.signedAt,
+        declinedAt: expertDocuments.declinedAt,
+        viewedAt: expertDocuments.viewedAt,
+        sentAt: expertDocuments.sentAt,
+        signedFields: expertDocuments.signedFields,
+        signedBody: expertDocuments.signedBody,
+      })
+      .from(expertDocuments)
+      .innerJoin(experts, eq(experts.id, expertDocuments.expertId))
+      .where(and(inArray(expertDocuments.projectDocumentId, pds.map((d) => d.id)), inArray(expertDocuments.status, ["sent", "signed", "declined"])))
+      .orderBy(desc(expertDocuments.createdAt)),
+  ]);
+  // Each person's furthest application in the project.
+  const furthest = new Map<string, (typeof apps)[number]>();
+  for (const a of apps) {
+    const prev = furthest.get(a.expertId);
+    if (!prev || stageRank(a.stage) > stageRank(prev.stage)) furthest.set(a.expertId, a);
+  }
+  return pds.map((pd) => {
+    const version = versionOf({ pd: { fields: pd.fields ?? {} }, template: { version: pd.version, body: pd.body } });
+    const mine = copies.filter((c) => c.projectDocumentId === pd.id);
+    const ids = new Set<string>(mine.map((c) => c.expertId));
+    for (const a of furthest.values()) if (!OUT_OF_PIPELINE.has(a.stage) && stageRank(a.stage) >= stageRank(pd.requiredStage)) ids.add(a.expertId);
+    const people: ProjectDocumentPerson[] = [...ids].map((expertId) => {
+      const app = furthest.get(expertId);
+      const own = mine.filter((c) => c.expertId === expertId);
+      const name = app?.name ?? own[0]?.name ?? "Expert";
+      const base = { expertId, name, role: app?.role ?? "", stage: app?.stage ?? "" };
+      const sent = own.find((c) => c.status === "sent");
+      const signed = own.filter((c) => c.status === "signed");
+      const current = signed.find((c) => !onEarlierVersion(c, version));
+      const declined = own.find((c) => c.status === "declined");
+      if (current) return { ...base, documentId: current.id, number: current.number, state: "signed", at: current.signedAt };
+      if (sent) return { ...base, documentId: sent.id, number: sent.number, state: sent.viewedAt ? "opened" : "issued", at: sent.viewedAt ?? sent.sentAt };
+      if (declined) return { ...base, documentId: declined.id, number: declined.number, state: "declined", at: declined.declinedAt };
+      if (signed.length) return { ...base, documentId: signed[0].id, number: signed[0].number, state: "earlier", at: signed[0].signedAt };
+      return { ...base, documentId: null, number: null, state: "not_opened", at: null };
+    });
+    const order: ProjectDocumentState[] = ["opened", "issued", "not_opened", "earlier", "declined", "signed"];
+    people.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.name.localeCompare(b.name));
+    const count = (st: ProjectDocumentState) => people.filter((x) => x.state === st).length;
+    return { id: pd.id, title: pd.title, templateTitle: pd.templateTitle, requiredStage: pd.requiredStage, people, signed: count("signed"), waiting: people.length - count("signed") - count("declined"), declined: count("declined") };
+  });
+}
+
 export async function templateChoices(db: DB) {
   return db
     .select({ id: documentTemplates.id, title: documentTemplates.title, kind: documentTemplates.kind, requiredForAll: documentTemplates.requiredForAll })

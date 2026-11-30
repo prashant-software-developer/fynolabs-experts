@@ -11,10 +11,11 @@ import { fmtDate } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { companyChoices } from "@/lib/server/companies";
 import { platformChoices } from "@/lib/server/platforms";
-import { activeTeam, funnelFor, getProject, linkableJobs, projectParts, projectPeople } from "@/lib/server/projects";
+import { activeTeam, documentFieldsText, funnelFor, getProject, linkableJobs, projectParts, projectPeople } from "@/lib/server/projects";
+import { PROJECT_DOCUMENT_STATE_LABELS, projectDocumentTracker, templateChoices, type ProjectDocumentState } from "@/lib/server/portal-documents";
 import { DayBars } from "@/components/crm/charts";
 import { Facts, StatusChip } from "@/components/crm/chips";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge, type Tone } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
 import { cn } from "@/components/ui/cn";
@@ -31,6 +32,8 @@ export const metadata = { title: "Project" };
 
 const TABS = ["pipeline", "people", "roles", "team", "tracks", "documents", "fees", "reports", "details"] as const;
 type Tab = (typeof TABS)[number];
+const DOC_STATE_TONE: Record<ProjectDocumentState, Tone> = { not_opened: "muted", issued: "warning", opened: "warning", signed: "success", earlier: "info", declined: "danger" };
+
 const TAB_LABELS: Record<Tab, string> = { pipeline: "Pipeline", people: "People", roles: "Roles", team: "Team", tracks: "Tracks", documents: "Documents", fees: "Fee rules", reports: "Partner reports", details: "Details" };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
@@ -55,13 +58,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const manage = can(user.role, "projects.manage");
   const today = todayIST();
   const parts = await projectParts(db, p.id, user.role);
-  const [funnel, people, team, linkable, companies, platforms] = await Promise.all([
+  const [funnel, people, team, linkable, companies, platforms, docTracker, docTemplates] = await Promise.all([
     funnelFor(db, p, parts.tracks),
     tab === "people" ? projectPeople(db, p.id, user.role, one(sp.stage)) : Promise.resolve([]),
     manage && (editing === "team" || tab === "details") ? activeTeam(db) : Promise.resolve([]),
     manage && editing === "roles" ? linkableJobs(db, p.id) : Promise.resolve([]),
     manage && tab === "details" ? companyChoices(db) : Promise.resolve([]),
     manage && tab === "details" ? platformChoices(db) : Promise.resolve([]),
+    tab === "documents" ? projectDocumentTracker(db, p.id) : Promise.resolve([]),
+    manage && tab === "documents" && editing === "documents" ? templateChoices(db) : Promise.resolve([]),
   ]);
   const self = `/admin/projects/${p.id}`;
   const tabHref = (t: Tab, extra: Record<string, string | null> = {}) => hrefWith(self, {}, { tab: t === "pipeline" ? null : t, ...extra });
@@ -378,7 +383,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "documents" ? (
         editing === "documents" && manage ? (
-          <Section title="Required documents" description="Created for each person when they reach the stage; nobody becomes Active until all are signed. Removing one keeps copies already made.">
+          <Section
+            title="Required documents"
+            description="With a template (the project's SOW), it shows on each person's Documents page in the portal when they reach the stage, after the NDA, with its own number, to sign or decline. The values fill the template's {{placeholders}} (one per line, like start_date = 1 Dec 2026; number_prefix = SOW-PDFQA sets the numbering). Changing the template or a value is a new version for everyone who signed. Without a template, the team handles the document by hand. Removing one keeps copies already made."
+          >
             <form action={saveDocumentsForm} className="space-y-3">
               <input type="hidden" name="projectId" value={p.id} />
               <input type="hidden" name="returnTo" value={tabHref("documents")} />
@@ -391,6 +399,16 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <div className="flex items-center gap-3">
                     <Input name="expiresAfterDays" type="number" min={1} max={3650} defaultValue={d?.expiresAfterDays ?? ""} placeholder="Never expires" aria-label="Valid for (days)" />
                     {d ? <Checkbox name="remove" value={d.id} label="Remove" /> : null}
+                  </div>
+                  <div className="grid gap-3 sm:col-span-5 sm:grid-cols-2">
+                    <Select
+                      name="templateId"
+                      defaultValue={d?.templateId ?? ""}
+                      options={docTemplates.filter((t) => !t.requiredForAll || t.id === d?.templateId).map((t) => ({ value: t.id, label: t.title }))}
+                      placeholder="No template: the team handles it by hand"
+                      aria-label="Template experts sign in the portal"
+                    />
+                    <Textarea name="fields" rows={3} defaultValue={documentFieldsText(d?.fields)} placeholder={"start_date = Confirmed by email after the bootcamp\nproject_lead = Riya Sharma"} aria-label="Values for the template" className="font-mono text-[13px]" />
                   </div>
                 </div>
               ))}
@@ -408,17 +426,22 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <Th>Document</Th>
                   <Th>Kind</Th>
                   <Th>Due at</Th>
+                  <Th>Signed in the portal</Th>
                   <Th>Valid</Th>
                 </THead>
                 <TBody>
-                  {parts.documents.map((d) => (
-                    <Tr key={d.id}>
-                      <Td className="font-medium text-foreground">{d.title}</Td>
-                      <Td>{crmLabel(d.kind)}</Td>
-                      <Td>{PIPELINE_STAGE_LABELS[d.requiredStage as keyof typeof PIPELINE_STAGE_LABELS] ?? label(d.requiredStage)}</Td>
-                      <Td>{d.expiresAfterDays ? `${d.expiresAfterDays} days` : "Never expires"}</Td>
-                    </Tr>
-                  ))}
+                  {parts.documents.map((d) => {
+                    const t = docTracker.find((x) => x.id === d.id);
+                    return (
+                      <Tr key={d.id}>
+                        <Td className="font-medium text-foreground">{d.title}</Td>
+                        <Td>{crmLabel(d.kind)}</Td>
+                        <Td>{PIPELINE_STAGE_LABELS[d.requiredStage as keyof typeof PIPELINE_STAGE_LABELS] ?? label(d.requiredStage)}</Td>
+                        <Td>{t ? `${t.templateTitle} · ${t.signed} signed${t.waiting ? `, ${t.waiting} to go` : ""}${t.declined ? `, ${t.declined} declined` : ""}` : "No template (by hand)"}</Td>
+                        <Td>{d.expiresAfterDays ? `${d.expiresAfterDays} days` : "Never expires"}</Td>
+                      </Tr>
+                    );
+                  })}
                 </TBody>
               </Table>
             ) : (
@@ -427,6 +450,46 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </Section>
         )
       ) : null}
+      {tab === "documents" && editing !== "documents"
+        ? docTracker.map((t) => (
+            <Section key={t.id} title={`${t.title}: who has signed (${t.signed} of ${t.people.length - t.declined})`} flush>
+              {t.people.length ? (
+                <Table>
+                  <THead>
+                    <Th>Person</Th>
+                    <Th>Role</Th>
+                    <Th>Stage</Th>
+                    <Th>Number</Th>
+                    <Th>Status</Th>
+                    <Th>When</Th>
+                  </THead>
+                  <TBody>
+                    {t.people.map((x) => (
+                      <Tr key={x.expertId}>
+                        <Td className="font-medium text-foreground">
+                          <Link href={`/admin/experts/${x.expertId}?tab=documents`} className="hover:text-primary">
+                            {x.name}
+                          </Link>
+                        </Td>
+                        <Td>{x.role || "–"}</Td>
+                        <Td>{x.stage ? (PIPELINE_STAGE_LABELS[x.stage as keyof typeof PIPELINE_STAGE_LABELS] ?? label(x.stage)) : "–"}</Td>
+                        <Td className="tabular">{x.number ?? "–"}</Td>
+                        <Td>
+                          <Badge tone={DOC_STATE_TONE[x.state]} pill dot>
+                            {PROJECT_DOCUMENT_STATE_LABELS[x.state]}
+                          </Badge>
+                        </Td>
+                        <Td className="tabular">{x.at ? fmtDate(x.at) : "–"}</Td>
+                      </Tr>
+                    ))}
+                  </TBody>
+                </Table>
+              ) : (
+                <EmptyState size="section" title="Nobody yet." description={`It shows up for people once they reach ${PIPELINE_STAGE_LABELS[t.requiredStage as keyof typeof PIPELINE_STAGE_LABELS] ?? label(t.requiredStage)} on a role linked to this project.`} />
+              )}
+            </Section>
+          ))
+        : null}
 
       {tab === "fees" && money ? (
         editing === "fees" && can(user.role, "projects.fees") ? (

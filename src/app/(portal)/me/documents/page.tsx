@@ -59,8 +59,8 @@ function Row({ href, title, line, warn, done, newVersion }: { href: string; titl
 }
 
 /** The line under a signed document's title. */
-function signedLine(d: { signedAt: Date | null; newVersion: string | null; earlier: boolean }): string {
-  const on = d.signedAt ? `Signed ${istDay(d.signedAt)}` : "Signed";
+function signedLine(d: { signedAt: Date | null; newVersion: string | null; earlier: boolean; project?: string }): string {
+  const on = `${d.project ? `${d.project} · ` : ""}${d.signedAt ? `Signed ${istDay(d.signedAt)}` : "Signed"}`;
   if (d.newVersion) return `${on} · New version to sign`;
   if (d.earlier) return `${on} · Earlier version`;
   return on;
@@ -70,7 +70,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const ctx = await portalContext("/me/documents");
   if (ctx.kind !== "expert") return null;
-  const { toSign, signed, done, total } = await ownDocuments(await getDb(), ctx.expertId);
+  const { toSign, signed, declined, done, total } = await ownDocuments(await getDb(), ctx.expertId);
   const today = todayIST();
   return (
     <>
@@ -93,10 +93,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <PortalCard className="overflow-hidden">
                 <ul className="divide-y divide-border">
                   {toSign.map((d) => {
+                    // A project's agreement (SOW) names its project, and waits for the NDA.
+                    const project = d.project ? `${d.project} · ` : "";
+                    if (d.waitsFor) return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`${project}Sign the ${d.waitsFor} first`} />;
                     if (d.replaces)
-                      return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`New version · you signed the earlier one${d.replaces.signedAt ? ` on ${istDay(d.replaces.signedAt)}` : ""}`} />;
+                      return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`${project}New version · you signed the earlier one${d.replaces.signedAt ? ` on ${istDay(d.replaces.signedAt)}` : ""}`} />;
                     const line = dueText(d.dueOn, today);
-                    return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={line} warn={line.startsWith("Overdue")} />;
+                    return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`${project}${line}`} warn={line.startsWith("Overdue")} />;
                   })}
                 </ul>
               </PortalCard>
@@ -120,6 +123,20 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <p className="text-sm text-muted-foreground">Nothing signed yet. Documents you sign show here, with the date.</p>
             )}
           </section>
+          {declined.length ? (
+            <section aria-labelledby="declined">
+              <PortalSectionTitle count={declined.length}>
+                <span id="declined">Declined</span>
+              </PortalSectionTitle>
+              <PortalCard className="overflow-hidden">
+                <ul className="divide-y divide-border">
+                  {declined.map((d) => (
+                    <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`${d.project ? `${d.project} · ` : ""}Declined${d.declinedAt ? ` ${istDay(d.declinedAt)}` : ""}`} done />
+                  ))}
+                </ul>
+              </PortalCard>
+            </section>
+          ) : null}
         </div>
       )}
     </>

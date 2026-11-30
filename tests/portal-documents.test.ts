@@ -13,11 +13,13 @@ import { strToU8, zipSync } from "fflate";
 import type { PGlite } from "@electric-sql/pglite";
 import { openTestDb } from "./fixtures/db";
 import type { DB } from "@/db/client";
-import { activity, documentTemplates, expertActivities, expertDetails, expertDocuments, expertFiles, experts } from "@/db/schema";
+import { activity, applications, documentTemplates, expertActivities, expertDetails, expertDocuments, expertFiles, experts, jobs, projectDocuments, projects } from "@/db/schema";
+import { saveDocuments } from "@/lib/server/projects";
 import {
   bodyBlocks,
   checkLines,
   clientIp,
+  declineDocument,
   deleteTemplate,
   documentForExpert,
   documentRecord,
@@ -34,7 +36,9 @@ import {
   ownDocuments,
   parseRef,
   placeholdersIn,
+  projectDocumentTracker,
   recordHtml,
+  reopenDocument,
   saveTemplate,
   sendDocument,
   sha256,
@@ -409,6 +413,143 @@ describe("a changed document is signed again (new versions)", () => {
   });
 });
 
+describe("project documents (SOWs)", () => {
+  // Prashant, 30 Nov 2026: one common NDA for everyone, then one SOW per project. It comes up when someone
+  // reaches the project's stage, after the NDA; each copy has its own number; it can be declined.
+  const SOW = [
+    "# SOW {{sow_number}}",
+    "Project: {{project_name}}. Made under the NDA dated {{nda_date}}.",
+    "Contractor: {{full_name}}, {{email}}, phone {{phone}}, time zone {{time_zone}}.",
+    "Start: {{start_date}}. Project lead: {{project_lead}}.",
+    "☐ I accept this SOW.",
+  ].join("\n");
+  const VALUES = "start_date = After the bootcamp\nproject_lead = Riya Sharma\nnumber_prefix = SOW-PDFQA";
+  let projectId: string;
+  let jobId: string;
+  let pdId: string;
+  let sowId: string;
+  let esha: string;
+  let farid: string;
+  let gita: string;
+  let eshaFirst: string;
+  const stage = (expertId: string, to: string) => db.update(applications).set({ stage: to }).where(and(eq(applications.expertId, expertId), eq(applications.jobId, jobId)));
+  const signNda = (expertId: string, name: string) =>
+    signDocument(db, expertId, `t-${ndaId}`, { name, fields: { relation: "daughter", parent_name: "A Parent", age: "30", address: "12 Long Street, Pune 411001" }, ticked: [0], consent: true }, NOW);
+  const saveSow = (fields: string) => saveDocuments(db, projectId, [{ id: pdId ?? null, title: "SOW", kind: "agreement", requiredStage: "selected", expiresAfterDays: null, templateId: sowId, fields }], TEAM);
+
+  beforeAll(async () => {
+    const t = await saveTemplate(db, TEAM, { title: "SOW: PDF QA", kind: "agreement", body: SOW, requiredForAll: false, active: true, position: 6 });
+    if (!t.ok) throw new Error("template not saved");
+    sowId = t.id;
+    [{ id: projectId }] = await db.insert(projects).values({ code: "PDFQA", name: "PDF Annotation QA Reviewer", kind: "managed", status: "active" }).returning({ id: projects.id });
+    [{ id: jobId }] = await db.insert(jobs).values({ slug: "pdf-qa-test", title: "PDF Annotation QA Reviewer", status: "open", projectId }).returning({ id: jobs.id });
+    const people = await db
+      .insert(experts)
+      .values([
+        { fullName: "Esha Nair", email: "esha.nair@example.org", city: "Pune", country: "India", phone: "+91 90000 00001", timezone: "IST" },
+        { fullName: "Farid Khan", email: "farid.khan@example.org", city: "Delhi", country: "India" },
+        { fullName: "Gita Rao", email: "gita.rao@example.org", city: "Chennai", country: "India" },
+      ])
+      .returning({ id: experts.id });
+    [esha, farid, gita] = people.map((x) => x.id);
+    await db.insert(applications).values(people.map((x) => ({ jobId, expertId: x.id, answers: {}, stage: "new" })));
+  });
+
+  it("is set up on the project page: a template, the stage and the project's values (not a template every expert signs)", async () => {
+    expect(await saveDocuments(db, projectId, [{ id: null, title: "SOW", kind: "agreement", requiredStage: "selected", expiresAfterDays: null, templateId: ndaId, fields: "" }], TEAM)).toMatchObject({ ok: false, reason: expect.stringMatching(/every expert already signs/) });
+    expect(await saveDocuments(db, projectId, [{ id: null, title: "SOW", kind: "agreement", requiredStage: "selected", expiresAfterDays: null, templateId: sowId, fields: "start date: soon\nnot a pair" }], TEAM)).toMatchObject({ ok: false });
+    expect(await saveSow(VALUES)).toMatchObject({ ok: true });
+    const [pd] = await db.select().from(projectDocuments).where(eq(projectDocuments.projectId, projectId));
+    pdId = pd.id;
+    expect(pd).toMatchObject({ templateId: sowId, fields: { start_date: "After the bootcamp", project_lead: "Riya Sharma", number_prefix: "SOW-PDFQA" } });
+  });
+
+  it("waits for the stage, then for the NDA (shown, but not signable and without a number)", async () => {
+    expect((await documentsToSign(db, esha)).map((d) => d.ref)).not.toContain(`p-${pdId}`);
+    await stage(esha, "shortlisted");
+    expect((await documentsToSign(db, esha)).map((d) => d.ref)).not.toContain(`p-${pdId}`);
+    await stage(esha, "selected");
+    expect((await documentsToSign(db, esha)).find((d) => d.ref === `p-${pdId}`)).toEqual({ ref: `p-${pdId}`, title: "SOW", kind: "agreement", dueOn: null, project: "PDF Annotation QA Reviewer", waitsFor: "Test NDA" });
+    const locked = await docOf(esha, `p-${pdId}`);
+    expect(locked).toMatchObject({ id: null, waitsFor: "Test NDA", project: { name: "PDF Annotation QA Reviewer", number: null }, status: "to_sign" });
+    expect(locked.body).toContain("Start: After the bootcamp. Project lead: Riya Sharma.");
+    expect(await signDocument(db, esha, `p-${pdId}`, { name: "Esha Nair", ticked: [0], consent: true }, NOW)).toMatchObject({ ok: false, message: expect.stringMatching(/Test NDA first/) });
+    expect(await db.$count(expertDocuments, eq(expertDocuments.projectDocumentId, pdId))).toBe(0);
+  });
+
+  it("issues a numbered copy once the NDA is signed, filled in from the project and the NDA, and signs it", async () => {
+    expect(await signNda(esha, "Esha Nair")).toMatchObject({ ok: true });
+    const opened = await documentForExpert(db, esha, `p-${pdId}`);
+    expect(opened).toMatchObject({ redirect: expect.stringMatching(/^d-/) });
+    const ref = (opened as { redirect: string }).redirect;
+    eshaFirst = ref.slice(2);
+    expect(await documentForExpert(db, esha, `p-${pdId}`)).toEqual({ redirect: ref }); // one copy, not two
+    const [row] = await db.select().from(expertDocuments).where(eq(expertDocuments.id, eshaFirst));
+    expect(row).toMatchObject({ status: "sent", docNumber: "SOW-PDFQA-0001", projectDocumentId: pdId, templateId: sowId, title: "SOW", kind: "agreement" });
+    const doc = await docOf(esha, ref);
+    expect(doc).toMatchObject({ project: { name: "PDF Annotation QA Reviewer", number: "SOW-PDFQA-0001" }, waitsFor: null });
+    expect(doc.body).toContain("# SOW SOW-PDFQA-0001");
+    expect(doc.body).toContain("Made under the NDA dated 26 November 2026.");
+    expect((await documentsToSign(db, esha)).filter((d) => d.project)).toEqual([{ ref, title: "SOW", kind: "agreement", dueOn: null, project: "PDF Annotation QA Reviewer" }]);
+    const fields = signFields(doc.body, (await signerProfile(db, esha))!);
+    expect(fields.map((f) => [f.key, f.value])).toEqual([["phone", "+91 90000 00001"], ["time_zone", "IST"]]);
+    expect(await signDocument(db, esha, ref, { name: "Esha Nair", fields: { phone: "+91 90000 00001", time_zone: "IST" }, ticked: [0], consent: true }, NOW)).toMatchObject({ ok: true, ref });
+    const [signed] = await db.select().from(expertDocuments).where(eq(expertDocuments.id, eshaFirst));
+    expect(signed.signedBody).toContain("Contractor: Esha Nair, esha.nair@example.org, phone +91 90000 00001, time zone IST.");
+    expect(signed.signedFields?.template_version).toMatch(/^[0-9a-f]{64}$/);
+    expect((await ownDocuments(db, esha)).signed.find((d) => d.ref === ref)).toEqual({ ref, title: "SOW", kind: "agreement", signedAt: NOW, project: "PDF Annotation QA Reviewer", newVersion: null, earlier: false });
+    expect((await documentsToSign(db, esha)).filter((d) => d.project)).toEqual([]);
+  });
+
+  it("lets them decline (each project's SOW is their choice) and sign it after all, with the same number", async () => {
+    await stage(farid, "selected");
+    expect(await signNda(farid, "Farid Khan")).toMatchObject({ ok: true });
+    const ref = ((await documentForExpert(db, farid, `p-${pdId}`)) as { redirect: string }).redirect;
+    expect((await docOf(farid, ref)).project?.number).toBe("SOW-PDFQA-0002");
+    expect(await declineDocument(db, esha, `d-${eshaFirst}`, null)).toMatchObject({ ok: false }); // signed: nothing to decline
+    expect(await declineDocument(db, farid, ref, "No time this month")).toEqual({ ok: true });
+    expect((await documentsToSign(db, farid)).filter((d) => d.project)).toEqual([]);
+    expect((await ownDocuments(db, farid)).declined).toMatchObject([{ ref, title: "SOW", project: "PDF Annotation QA Reviewer" }]);
+    expect(await documentForExpert(db, farid, `p-${pdId}`)).toEqual({ redirect: ref });
+    expect(await docOf(farid, ref)).toMatchObject({ status: "declined" });
+    expect(await signDocument(db, farid, ref, { name: "Farid Khan", fields: { phone: "+91 90000 00002", time_zone: "IST" }, ticked: [0], consent: true }, NOW)).toMatchObject({ ok: false });
+    expect(await reopenDocument(db, farid, ref)).toEqual({ ok: true, ref });
+    expect(await docOf(farid, ref)).toMatchObject({ status: "to_sign", project: { number: "SOW-PDFQA-0002" } });
+  });
+
+  it("shows the team who has it and where it stands, and treats a change to the SOW's values as a new version", async () => {
+    await stage(gita, "selected"); // reached the stage, NDA not signed: nothing issued yet
+    let [t] = await projectDocumentTracker(db, projectId);
+    expect(t).toMatchObject({ title: "SOW", templateTitle: "SOW: PDF QA", signed: 1, waiting: 2, declined: 0 });
+    expect(t.people.map((x) => [x.name, x.number, x.state])).toEqual([
+      ["Farid Khan", "SOW-PDFQA-0002", "issued"],
+      ["Gita Rao", null, "not_opened"],
+      ["Esha Nair", "SOW-PDFQA-0001", "signed"],
+    ]);
+    // A new project lead is a change to the SOW: Esha signs it again; her first signature stays.
+    expect(await saveSow(VALUES.replace("Riya Sharma", "Arjun Mehta"))).toMatchObject({ ok: true });
+    expect((await documentsToSign(db, esha)).find((d) => d.ref === `p-${pdId}`)).toMatchObject({ replaces: { ref: `d-${eshaFirst}` } });
+    expect((await ownDocuments(db, esha)).signed.find((d) => d.ref === `d-${eshaFirst}`)).toMatchObject({ newVersion: `p-${pdId}` });
+    ;[t] = await projectDocumentTracker(db, projectId);
+    expect(t.people.find((x) => x.name === "Esha Nair")).toMatchObject({ state: "earlier" });
+    const ref = ((await documentForExpert(db, esha, `p-${pdId}`)) as { redirect: string }).redirect;
+    expect(ref).not.toBe(`d-${eshaFirst}`);
+    const next = await docOf(esha, ref);
+    expect(next.project?.number).toBe("SOW-PDFQA-0003");
+    expect(next.body).toContain("Project lead: Arjun Mehta.");
+    expect(await signDocument(db, esha, ref, { name: "Esha Nair", fields: { phone: "+91 90000 00001", time_zone: "IST" }, ticked: [0], consent: true }, NOW)).toMatchObject({ ok: true });
+    expect((await ownDocuments(db, esha)).signed.filter((d) => d.project).map((d) => [d.ref, d.earlier])).toEqual([
+      [ref, false],
+      [`d-${eshaFirst}`, true],
+    ]);
+    // Changing only the number prefix isn't a new version.
+    expect(await saveSow(VALUES.replace("Riya Sharma", "Arjun Mehta").replace("SOW-PDFQA", "SOW-PDF"))).toMatchObject({ ok: true });
+    expect((await documentsToSign(db, esha)).filter((d) => d.project)).toEqual([]);
+    ;[t] = await projectDocumentTracker(db, projectId);
+    expect(t.people.find((x) => x.name === "Esha Nair")).toMatchObject({ state: "signed", number: "SOW-PDFQA-0003" });
+  });
+});
+
 describe("the printable record", () => {
   it("shows the signed text and the certificate, every value escaped", () => {
     const doc: PortalDocument = {
@@ -433,6 +574,9 @@ describe("the printable record", () => {
       templateVersion: null,
       replaces: null,
       newVersion: null,
+      project: null,
+      waitsFor: null,
+      declinedAt: null,
     };
     const html = recordHtml(expertRecordPage(doc, "other@example.org", "NDA"));
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
@@ -485,7 +629,8 @@ describe("templates (team)", () => {
     const [signedNda] = await db.select().from(expertDocuments).where(and(eq(expertDocuments.templateId, ndaId), eq(expertDocuments.expertId, asha)));
     expect(signedNda.signedBody).not.toContain("New line.");
     const list = await listTemplates(db);
-    expect(list.find((t) => t.id === ndaId)).toMatchObject({ signed: 1, waiting: 0, hasBody: true, hasPdf: false, requiredForAll: true });
+    // Asha, and Esha and Farid (who signed it before their project's SOW).
+    expect(list.find((t) => t.id === ndaId)).toMatchObject({ signed: 3, waiting: 0, hasBody: true, hasPdf: false, requiredForAll: true });
     expect(list.find((t) => t.id === pdfTplId)).toMatchObject({ signed: 1, hasPdf: true, filename: "template.pdf" });
   });
 

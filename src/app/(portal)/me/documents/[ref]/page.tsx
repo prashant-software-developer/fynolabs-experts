@@ -29,7 +29,7 @@ import { buttonClass } from "@/components/ui/button";
 import { FlashFromParams, Notice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
 import { FileDrop } from "@/components/ui/file-drop";
-import { uploadSignedCopyAction } from "../actions";
+import { declineDocumentAction, reopenDocumentAction, uploadSignedCopyAction } from "../actions";
 
 export const metadata = { title: "Document" };
 
@@ -105,18 +105,26 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   await markViewed(db, ctx.expertId, doc);
   const profile = await signerProfile(db, ctx.expertId);
   const signed = doc.status === "signed";
+  const declined = doc.status === "declined";
+  // A project's document (SOW) waits for the NDA: readable, not yet signable.
+  const locked = Boolean(doc.waitsFor) || (doc.project !== null && !doc.id);
   const fileSrc = `/api/me/documents/${doc.ref}`;
   const line = signed
     ? doc.signedAt
       ? `Signed ${istDay(doc.signedAt)}`
       : "Signed"
-    : doc.replaces
-      ? "New version"
-      : dueText(doc.dueOn, todayIST());
+    : declined
+      ? `Declined${doc.declinedAt ? ` ${istDay(doc.declinedAt)}` : ""}`
+      : locked
+        ? `Sign the ${doc.waitsFor ?? "NDA"} first`
+        : doc.replaces
+          ? "New version"
+          : dueText(doc.dueOn, todayIST());
+  const projectLine = doc.project ? `${doc.project.name}${doc.project.number ? ` · ${doc.project.number}` : ""} · ` : "";
   const defaultName = profile?.fullName ?? "";
 
   const signForm =
-    !signed && profile && doc.format !== "missing" ? (
+    !signed && !declined && !locked && profile && doc.format !== "missing" ? (
       <SignForm
         docRef={doc.ref}
         blocks={doc.format === "text" ? bodyBlocks(doc.body) : null}
@@ -137,7 +145,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             {signed ? <Badge tone="success">Done</Badge> : null}
           </>
         }
-        subtitle={`${kindLabel(doc.kind)} · ${line}${doc.description ? `. ${doc.description}` : ""}`}
+        subtitle={`${kindLabel(doc.kind)} · ${projectLine}${line}${doc.description ? `. ${doc.description}` : ""}`}
         action={
           signed ? (
             <a href={`/me/documents/${doc.ref}/print`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>
@@ -153,6 +161,35 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             {doc.signMethod === "upload" ? "You uploaded a signed copy" : doc.signMethod === "typed" ? "Signed electronically by typing your name" : "Recorded by the FynoLabs team"}
             {doc.signedAt ? ` (${istDateTime(doc.signedAt)})` : ""}. Keep a copy: use Download / print.
           </Notice>
+        ) : null}
+
+        {locked ? (
+          <Notice tone="warning" title={`Sign the ${doc.waitsFor ?? "NDA"} first`}>
+            This project&apos;s agreement is made under the NDA, so the NDA comes first. Sign it, then open this again: you&apos;ll get your copy, with its number, to sign.
+            <span className="mt-3 block">
+              <Link href="/me/documents" className={buttonClass("primary", "sm")}>
+                Go to Documents
+              </Link>
+            </span>
+          </Notice>
+        ) : null}
+
+        {declined ? (
+          <Notice tone="info" title={`You declined this${doc.declinedAt ? ` on ${istDay(doc.declinedAt)}` : ""}`}>
+            The team knows. If you change your mind, you can still sign it.
+            <form action={reopenDocumentAction} className="mt-3">
+              <input type="hidden" name="ref" value={doc.ref} />
+              <button type="submit" className={buttonClass("secondary", "sm")}>
+                Sign it after all
+              </button>
+            </form>
+          </Notice>
+        ) : null}
+
+        {(locked || declined) && doc.format === "text" && doc.body ? (
+          <PortalCard as="article" className="px-5 py-6 sm:px-10 sm:py-10">
+            <DocumentBody blocks={bodyBlocks(doc.body)} />
+          </PortalCard>
         ) : null}
 
         {doc.replaces ? (
@@ -214,7 +251,26 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
         {signForm}
 
-        {!signed && (doc.format === "pdf" || doc.format === "file") ? (
+        {signForm && doc.project && doc.id ? (
+          <details className="group rounded-xl border border-border bg-card">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[15px] text-foreground sm:px-8 [&::-webkit-details-marker]:hidden">
+              Don&apos;t want to take part? Decline this project
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <form action={declineDocumentAction} className="space-y-4 border-t border-border px-5 py-5 sm:px-8">
+              <input type="hidden" name="ref" value={doc.ref} />
+              <p className="text-sm text-muted-foreground">Each project has its own agreement, and you can say no to any of them. Declining this one doesn&apos;t affect other projects or your NDA.</p>
+              <Field label="Reason (optional)" htmlFor="declineReason">
+                <Input id="declineReason" name="reason" maxLength={500} placeholder="e.g. not enough hours free right now" />
+              </Field>
+              <button type="submit" className={buttonClass("secondary", "sm")}>
+                Decline
+              </button>
+            </form>
+          </details>
+        ) : null}
+
+        {!signed && !declined && !locked && (doc.format === "pdf" || doc.format === "file") ? (
           <details className="group rounded-xl border border-border bg-card">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[15px] text-foreground sm:px-8 [&::-webkit-details-marker]:hidden">
               Upload a signed copy instead

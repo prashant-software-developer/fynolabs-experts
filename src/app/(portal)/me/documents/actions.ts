@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { ownExpertId } from "@/lib/auth/expert";
-import { clientIp, parseRef, signDocument, uploadSignedCopy } from "@/lib/server/portal-documents";
+import { clientIp, declineDocument, parseRef, reopenDocument, signDocument, uploadSignedCopy } from "@/lib/server/portal-documents";
 
 export type SignState = { message?: string; errors?: Record<string, string> };
 
@@ -57,4 +57,26 @@ export async function uploadSignedCopyAction(fd: FormData) {
   if (!res.ok) redirect(withMsg(`/me/documents/${ref}`, "error", res.reason));
   revalidatePath("/me", "layout");
   redirect(`/me/documents/${res.ref}?signed=1`);
+}
+
+/** A project's document (SOW) they don't want to sign. */
+export async function declineDocumentAction(fd: FormData) {
+  const ref = refFrom(fd);
+  if (!ref) redirect("/me/documents");
+  const id = await me(`/me/documents/${ref}`);
+  const res = await declineDocument(await getDb(), id, ref, String(fd.get("reason") ?? "") || null);
+  if (!res.ok) redirect(withMsg(`/me/documents/${ref}`, "error", res.reason));
+  revalidatePath("/me", "layout");
+  redirect(withMsg("/me/documents", "ok", "Declined. We've let the team know."));
+}
+
+/** Changed their mind: open a declined project document to sign it after all. */
+export async function reopenDocumentAction(fd: FormData) {
+  const ref = refFrom(fd);
+  if (!ref) redirect("/me/documents");
+  const id = await me(`/me/documents/${ref}`);
+  const res = await reopenDocument(await getDb(), id, ref);
+  if (!res.ok) redirect(withMsg(`/me/documents/${ref}`, "error", res.reason));
+  revalidatePath("/me", "layout");
+  redirect(`/me/documents/${res.ref}`);
 }
