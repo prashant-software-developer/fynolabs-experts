@@ -358,4 +358,23 @@ export async function applicationsOf(db: DB, expertId: string) {
 }
 
 export type { Answer, Application };
-export const sortedAnswers = (fields: FieldDef[], a: Application) => fields.filter((f) => f.type !== "section").map((f) => ({ field: f, answer: (a.answers as Record<string, Answer>)[f.id] ?? null }));
+export const EARLIER_ANSWER_LABEL = "Earlier answer (question no longer on the form)";
+
+/**
+ * The answers in form order, then any answers to questions that were removed from the form later
+ * (e.g. the old jobs site's screening answers after the forms moved to the standard template, 30 Nov
+ * 2026). Those stay on the application, so the team still sees them.
+ */
+export const sortedAnswers = (fields: FieldDef[], a: Application) => {
+  const all = (a.answers ?? {}) as Record<string, Answer>;
+  const onForm = fields.filter((f) => f.type !== "section").map((f) => ({ field: f, answer: all[f.id] ?? null }));
+  const known = new Set(fields.map((f) => f.id));
+  const earlier = Object.entries(all)
+    .filter(([id, v]) => !known.has(id) && v != null && v !== "" && !(Array.isArray(v) && v.length === 0))
+    .map(([id, v]) => {
+      const isFile = typeof v === "object" && !Array.isArray(v);
+      const field: FieldDef = { id, type: isFile ? "file" : "long_text", label: EARLIER_ANSWER_LABEL, helpText: null, required: false, options: null, mapsTo: null };
+      return { field, answer: v };
+    });
+  return [...onForm, ...earlier];
+};
