@@ -44,8 +44,12 @@ export function Toolbar({
   label?: string;
 }) {
   return (
-    <form method="get" id={id} role="search" aria-label={label} className={cn("flex flex-wrap items-center gap-2", inset ? "border-b border-border px-4 py-3 sm:px-6" : "mb-4", className)}>
+    // Two groups (30 Nov 2026): the filters wrap among themselves on the left; the count, page size,
+    // columns and layout switch stay together on the right, dropping to their own right-aligned line
+    // when there isn't room, instead of breaking up across lines.
+    <form method="get" id={id} role="search" aria-label={label} className={cn("flex flex-wrap items-center gap-x-4 gap-y-3", inset ? "border-b border-border px-4 py-3 sm:px-6" : "mb-4", className)}>
       {Object.entries(hidden ?? {}).map(([k, v]) => (v || v === 0 ? <input key={k} type="hidden" name={k} value={String(v)} /> : null))}
+      <div className="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-2">
       {children}
       {submit ? (
         <button type="submit" className={buttonClass("secondary", "md")}>
@@ -61,7 +65,8 @@ export function Toolbar({
           <X className="h-3.5 w-3.5" aria-hidden /> Clear
         </Link>
       ) : null}
-      {end ? <div className="ml-auto flex flex-wrap items-center gap-3">{end}</div> : null}
+      </div>
+      {end ? <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-3">{end}</div> : null}
     </form>
   );
 }

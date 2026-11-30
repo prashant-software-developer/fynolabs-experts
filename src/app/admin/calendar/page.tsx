@@ -74,7 +74,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   const base = hrefWith("/admin/calendar", sp, { event: null, edit: null, new: null, ok: null, error: null });
   const here = hrefWith("/admin/calendar", sp, { ok: null, error: null });
-  const nav = (date: string | null, v: View = view) => hrefWith("/admin/calendar", sp, { date, view: v === "agenda" ? null : v, event: null, edit: null, new: null, ok: null, error: null });
+  const nav = (date: string | null, v: View = view) => hrefWith("/admin/calendar", sp, { date, day: null, view: v === "agenda" ? null : v, event: null, edit: null, new: null, ok: null, error: null });
   const step = view === "month" ? (n: number) => addMonths(anchor, n) : view === "week" ? (n: number) => addDays(anchor, 7 * n) : (n: number) => addDays(anchor, AGENDA_DAYS * n);
   const title = view === "month" ? monthTitle(anchor) : view === "week" ? `${shortDay(range.from, today)} – ${shortDay(range.to, today)}` : anchor === today ? `Today and the next ${AGENDA_DAYS - 1} days` : `${shortDay(range.from, today)} – ${shortDay(range.to, today)}`;
 
@@ -147,24 +147,50 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </form>
         </div>
 
-        {view === "agenda" || view === "week" ? (
+        {view === "agenda" ? (
           (() => {
-            const days = view === "week" ? Array.from({ length: 7 }, (_, k) => addDays(range.from, k)) : [...byDay.keys()];
-            const addFor = (day: string) => (edit ? hrefWith("/admin/calendar", sp, { new: "1", eventDate: day, event: null, edit: null, ok: null, error: null }) : null);
-            if (view === "agenda" && !days.length && !overdue.length)
-              return (
-                <Section>
-                  <EmptyState
-                    size="page"
-                    title={anchor === today ? "Nothing planned for the next two weeks." : "Nothing planned for these days."}
-                    description={kind || mine ? "Try showing everything." : "Add a call, meeting, follow-up or task."}
-                    action={edit ? <ButtonLink href={hrefWith("/admin/calendar", sp, { new: "1", eventDate: anchor })} variant="primary">Add to {anchor === today ? "today" : "this day"}</ButtonLink> : undefined}
-                  />
-                </Section>
-              );
+            // As in the main FynoLabs calendar (30 Nov 2026): a strip of days as tabs (weekday, date, a
+            // dot per item), and the picked day's list under it, instead of one long scroll.
+            const strip = Array.from({ length: AGENDA_DAYS }, (_, k) => addDays(range.from, k));
+            const dayRaw = one(sp.day);
+            const picked = isIsoDate(dayRaw) && strip.includes(dayRaw) ? dayRaw : range.from;
+            const list = byDay.get(picked) ?? [];
+            const rel = relativeDay(picked, today);
+            const dayHref = (d: string) => hrefWith("/admin/calendar", sp, { day: d === range.from ? null : d, event: null, edit: null, new: null, ok: null, error: null });
             return (
               <Section flush>
-                {view === "agenda" && overdue.length ? (
+                <div className="overflow-x-auto border-b border-border">
+                  <ol role="tablist" aria-label="Days" className="grid min-w-[760px]" style={{ gridTemplateColumns: `repeat(${AGENDA_DAYS}, minmax(0, 1fr))` }}>
+                    {strip.map((d) => {
+                      const items = byDay.get(d) ?? [];
+                      const on = d === picked;
+                      const isToday = d === today;
+                      const dt = new Date(`${d}T00:00:00Z`);
+                      const weekend = [0, 6].includes(dt.getUTCDay());
+                      return (
+                        <li key={d} className="min-w-0">
+                          <Link
+                            href={dayHref(d)}
+                            scroll={false}
+                            role="tab"
+                            aria-selected={on}
+                            aria-label={`${longDay(d)}: ${items.length} ${items.length === 1 ? "item" : "items"}`}
+                            className={cn("-mb-px flex h-full flex-col items-start gap-2 border-b-2 px-3 py-3.5 transition-colors hover:bg-canvas", on ? "border-foreground" : "border-transparent")}
+                          >
+                            <span className={cn("text-[11px] font-medium tracking-wide uppercase", isToday ? "text-primary" : "text-muted-foreground")}>{isToday ? "Today" : dt.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })}</span>
+                            <span className={cn("tabular text-xl leading-none", on ? "text-foreground" : weekend ? "text-muted-foreground/60" : "text-muted-foreground")}>{dt.getUTCDate()}</span>
+                            <span className="flex min-h-1.5 flex-wrap gap-1" aria-hidden>
+                              {items.slice(0, 6).map((i) => (
+                                <span key={i.key} className={cn("h-1.5 w-1.5 rounded-full", i.status === "done" ? "bg-foreground/20" : kindMeta(i.kind).dot)} />
+                              ))}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+                {overdue.length && anchor === today ? (
                   <details className="group/over border-b border-border">
                     <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm text-danger hover:bg-canvas sm:px-6 [&::-webkit-details-marker]:hidden">
                       <Flag className="h-4 w-4" aria-hidden />
@@ -172,20 +198,42 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       <span className="text-danger/70">from earlier days</span>
                       <ChevronRight className="ml-auto h-4 w-4 transition-transform group-open/over:rotate-90" aria-hidden />
                     </summary>
-                    <ul className="divide-y divide-border">{overdue.map((i) => entry(i, true))}</ul>
+                    <ul className="divide-y divide-border border-t border-border">{overdue.map((i) => entry(i, true))}</ul>
                   </details>
                 ) : null}
-                {days.map((day) => {
-                  const list = byDay.get(day) ?? [];
-                  return (
-                    <DaySection key={day} day={day} today={today} count={list.length} addHref={addFor(day)}>
-                      {list.length ? dayList(day, list) : <p className="px-4 py-3 text-[13px] text-muted-foreground sm:px-6">Nothing planned.</p>}
-                    </DaySection>
-                  );
-                })}
+                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+                  <h2 className="text-lg text-foreground">
+                    {longDay(picked)}
+                    {rel ? <span className={cn("ml-3 text-xs font-medium tracking-wide uppercase", picked === today ? "text-primary" : "text-muted-foreground")}>{rel}</span> : null}
+                    <span className="ml-3 text-sm text-muted-foreground">{list.length ? `${list.length} ${list.length === 1 ? "item" : "items"}` : ""}</span>
+                  </h2>
+                  {edit ? (
+                    <Link href={hrefWith("/admin/calendar", sp, { new: "1", eventDate: picked, event: null, edit: null, ok: null, error: null })} scroll={false} className={buttonClass("secondary", "sm")}>
+                      <Plus className="h-3.5 w-3.5" aria-hidden /> Add to this day
+                    </Link>
+                  ) : null}
+                </div>
+                {list.length ? (
+                  dayList(picked, list)
+                ) : (
+                  <EmptyState size="section" title={`Nothing planned for ${rel ? rel.toLowerCase() : longDay(picked)}.`} description={kind || mine ? "Try showing everything." : "Pick another day above, or add something."} />
+                )}
               </Section>
             );
           })()
+        ) : null}
+
+        {view === "week" ? (
+          <Section flush>
+            {Array.from({ length: 7 }, (_, k) => addDays(range.from, k)).map((day) => {
+              const list = byDay.get(day) ?? [];
+              return (
+                <DaySection key={day} day={day} today={today} count={list.length} addHref={edit ? hrefWith("/admin/calendar", sp, { new: "1", eventDate: day, event: null, edit: null, ok: null, error: null }) : null}>
+                  {list.length ? dayList(day, list) : <p className="px-4 py-3 text-[13px] text-muted-foreground sm:px-6">Nothing planned.</p>}
+                </DaySection>
+              );
+            })}
+          </Section>
         ) : null}
 
         {view === "month" ? (

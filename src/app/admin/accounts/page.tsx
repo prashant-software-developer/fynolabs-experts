@@ -331,7 +331,7 @@ function AccountCell({ id, c, today }: { id: string; c: CompanyRow; today: strin
     case "next":
       return (
         <Td>
-          <span className="line-clamp-2 block max-w-80 min-w-52" title={c.nextStep ?? undefined}>
+          <span className="line-clamp-2 max-w-80 min-w-52" title={c.nextStep ?? undefined}>
             {c.nextStep ?? <span className="text-muted-foreground/70">–</span>}
           </span>
         </Td>
@@ -486,7 +486,7 @@ function Board({ view, sp, today, edit, here }: { view: ReturnType<typeof compan
                     <PriorityDot priority={c.priority} />
                   </span>
                   {lane.stages.length > 1 ? <StageChip stage={c.stage} /> : null}
-                  {c.nextStep ? <span className="line-clamp-2 block text-[13px] leading-relaxed text-foreground/85">{c.nextStep}</span> : null}
+                  {c.nextStep ? <span className="line-clamp-2 text-[13px] leading-relaxed text-foreground/85">{c.nextStep}</span> : null}
                   <BoardCardFooter>
                     <Person name={ownerLabel(c)} size="xs" empty="No owner" className="max-w-36" />
                     <DueChip due={c.nextStepDue} today={today} stage={c.stage} empty="No date" />

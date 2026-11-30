@@ -257,7 +257,7 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
             <GroupExtra>
               <form action={uploadCv}>
                 <input type="hidden" name="id" value={e.id} />
-                <FileDrop name="file" accept=".pdf,.doc,.docx,.txt,.rtf" label="Upload CV" hint="PDF or Word, up to 4 MB" submitLabel="Upload" />
+                <FileDrop name="file" accept=".pdf,.doc,.docx,.txt,.rtf" label="Upload CV" hint="PDF or Word, up to 4 MB." submitLabel="Upload CV" />
               </form>
             </GroupExtra>
           ) : null}
