@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import {
   applications,
+  documentTemplates,
   experts,
   jobs,
   partnerReports,
@@ -314,11 +315,43 @@ export async function saveMembers(db: DB, projectId: string, rows: MemberInput[]
   return { ok: true, id: projectId };
 }
 
-export type DocumentInput = Row<{ title: string; kind: string; requiredStage: string; expiresAfterDays: string | number | null }>;
+export type DocumentInput = Row<{
+  title: string;
+  kind: string;
+  requiredStage: string;
+  expiresAfterDays: string | number | null;
+  /** The template experts sign in the portal (project SOWs, 30 Nov 2026); empty for a document the team handles by hand. */
+  templateId?: string | null;
+  /** The project's values for the template's placeholders: one "key = value" per line, or an object. */
+  fields?: string | Record<string, string> | null;
+}>;
+
+/** "start_date = 1 Dec 2026" lines into { start_date: "1 Dec 2026" } (keys lower case, letters, digits and _). */
+export function parseDocumentFields(raw: string | Record<string, string> | null | undefined): { ok: true; fields: Record<string, string> } | { ok: false; reason: string } {
+  if (!raw) return { ok: true, fields: {} };
+  const pairs = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").split("\n").filter((l) => l.trim()).map((l) => { const m = /^\s*([^=:]+?)\s*[=:]\s*(.*)$/.exec(l); return m ? [m[1], m[2]] : [l, null]; }) : Object.entries(raw);
+  const fields: Record<string, string> = {};
+  for (const [k, v] of pairs) {
+    const key = String(k).trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key) || v == null) return { ok: false, reason: `Write each value as "name = value" (letters, digits and _ in the name): "${String(k).slice(0, 40)}".` };
+    const value = cleanText(String(v), 300);
+    if (value) fields[key] = value;
+  }
+  if (Object.keys(fields).length > 30) return { ok: false, reason: "Up to 30 values per document." };
+  return { ok: true, fields };
+}
+
+/** The editor's text for a document's values. */
+export const documentFieldsText = (fields: Record<string, string> | null | undefined) => Object.entries(fields ?? {}).map(([k, v]) => `${k} = ${v}`).join("\n");
 
 export async function saveDocuments(db: DB, projectId: string, rows: DocumentInput[], actor: Actor): Promise<Result> {
   if (!(await getProject(db, projectId))) return { ok: false, reason: "That project no longer exists." };
-  const clean: Row<{ title: string; kind: string; requiredStage: string; expiresAfterDays: number | null; position: number }>[] = [];
+  const templateIds = [...new Set(rows.filter((r) => !r.remove && r.templateId).map((r) => String(r.templateId)))];
+  if (templateIds.some((t) => !isUuid(t))) return { ok: false, reason: "Pick a template from the list." };
+  const templates = templateIds.length
+    ? await db.select({ id: documentTemplates.id, requiredForAll: documentTemplates.requiredForAll, active: documentTemplates.active }).from(documentTemplates).where(inArray(documentTemplates.id, templateIds))
+    : [];
+  const clean: Row<{ title: string; kind: string; requiredStage: string; expiresAfterDays: number | null; position: number; templateId: string | null; fields: Record<string, string> }>[] = [];
   let pos = 0;
   for (const r of rows) {
     const title = cleanText(r.title, 200);
@@ -331,7 +364,15 @@ export async function saveDocuments(db: DB, projectId: string, rows: DocumentInp
     const raw = r.expiresAfterDays;
     const days = raw === null || raw === "" || raw === undefined ? null : toInt(raw, 1, 3650);
     if (!r.remove && raw !== null && raw !== "" && raw !== undefined && days === null) return { ok: false, reason: "Validity is 1 to 3,650 days." };
-    clean.push({ id: r.id, remove: r.remove, title: title ?? "", kind: r.kind, requiredStage: r.requiredStage, expiresAfterDays: days, position: r.remove ? 0 : pos++ });
+    const templateId = r.templateId ? String(r.templateId) : null;
+    if (!r.remove && templateId) {
+      const t = templates.find((x) => x.id === templateId);
+      if (!t || !t.active) return { ok: false, reason: "Pick an active template." };
+      if (t.requiredForAll) return { ok: false, reason: `"${title}" uses a template every expert already signs (like the NDA). Pick the project's own template, such as its SOW.` };
+    }
+    const parsed = parseDocumentFields(r.fields);
+    if (!r.remove && !parsed.ok) return { ok: false, reason: parsed.reason };
+    clean.push({ id: r.id, remove: r.remove, title: title ?? "", kind: r.kind, requiredStage: r.requiredStage, expiresAfterDays: days, position: r.remove ? 0 : pos++, templateId, fields: parsed.ok ? parsed.fields : {} });
   }
   const titles = clean.filter((r) => !r.remove).map((r) => r.title.toLowerCase());
   if (new Set(titles).size !== titles.length) return { ok: false, reason: "Two documents have the same title." };

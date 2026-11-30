@@ -1059,6 +1059,10 @@ export const projectDocuments = hub.table(
     title: text("title").notNull(),
     requiredStage: text("required_stage").notNull().default("selected"),
     expiresAfterDays: integer("expires_after_days"),
+    // Project SOWs (30 Nov 2026): the template experts sign in the portal for this project, and the
+    // project's own values for its {{placeholders}} (start_date, project_lead, number_prefix, ...).
+    templateId: uuid("template_id").references((): AnyPgColumn => documentTemplates.id, { onDelete: "set null" }),
+    fields: jsonb("fields").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
     position: smallint("position").notNull().default(0),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedBy: updatedBy(),
@@ -1117,6 +1121,9 @@ export const expertDocuments = hub.table(
     // A text template as signed: the filled text (its SHA-256 is signed_hash) and the details typed when signing.
     signedBody: text("signed_body"),
     signedFields: jsonb("signed_fields").$type<Record<string, string>>(),
+    // A project document's number (SOW-PDFQA-0001), given when it is issued, and when the expert declined it.
+    docNumber: text("doc_number"),
+    declinedAt: ts("declined_at"),
     createdBy: text("created_by"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -1124,6 +1131,9 @@ export const expertDocuments = hub.table(
   },
   (t) => [
     index("expert_documents_expert_idx").on(t.expertId),
+    uniqueIndex("expert_documents_doc_number_key").on(t.docNumber).where(sql`doc_number is not null`),
+    // One open (sent) copy of a project document per person.
+    uniqueIndex("expert_documents_open_project_doc_key").on(t.expertId, t.projectDocumentId).where(sql`status = 'sent' and project_document_id is not null`),
     check("expert_documents_kind_check", inList("kind", DOCUMENT_KINDS)),
     check("expert_documents_status_check", inList("status", DOCUMENT_STATUSES)),
     check("expert_documents_sign_method_check", sql`${t.signMethod} is null or ${inList("sign_method", SIGN_METHODS)}`),

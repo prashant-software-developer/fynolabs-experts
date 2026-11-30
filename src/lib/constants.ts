@@ -152,7 +152,7 @@ export const CALENDAR_STATUSES = ["planned", "waiting", "done", "cancelled"] as 
 export const CALENDAR_TIMEZONE = "Asia/Kolkata";
 export const EXPERT_ACTIVITY_KINDS = ["note", "email", "stage", "application", "document", "referral", "history", "outreach", "consent", "system"] as const;
 export const DOCUMENT_KINDS = ["nda", "agreement", "compliance", "other"] as const;
-export const DOCUMENT_STATUSES = ["draft", "sent", "signed", "void"] as const;
+export const DOCUMENT_STATUSES = ["draft", "sent", "signed", "void", "declined"] as const;
 export const OUTREACH_STATUSES = ["not_contacted", "contacted", "replied", "interested", "not_interested", "no_response", "applied", "unreachable"] as const;
 export const SENIORITY = ["junior", "mid", "senior", "lead", "executive"] as const;
 /** How a person first reached FynoLabs (talent_profiles.source), kept on the expert as source_channel. */

@@ -54,6 +54,12 @@ export function TemplateForm({ initial, kinds, textHelp, cancelHref }: { initial
       <Field label="Text" htmlFor="tpl-body" hint={textHelp}>
         <Textarea id="tpl-body" name="body" rows={16} defaultValue={v.body} className="font-mono text-[13px] leading-relaxed" spellCheck />
       </Field>
+      {initial.id && initial.signed > 0 && v.requiredForAll ? (
+        <Notice tone="info">
+          Signed by {initial.signed}. Any change to the text is a new version: each of them gets &ldquo;Sign new version&rdquo; on their Documents page, and their earlier
+          signature stays on record. Fix typos before experts sign, not after.
+        </Notice>
+      ) : null}
       <div className="space-y-2">
         <p className="text-[13px] font-medium text-foreground/80">Or a PDF, instead of text</p>
         {initial.pdf ? (

@@ -111,8 +111,8 @@ export const TIMELINE_KIND_LABELS: Record<string, string> = {
 };
 
 export const DOCUMENT_KIND_LABELS: Record<(typeof DOCUMENT_KINDS)[number], string> = { nda: "NDA", agreement: "Agreement", compliance: "Compliance", other: "Other" };
-export const DOCUMENT_STATUS_LABELS: Record<(typeof DOCUMENT_STATUSES)[number], string> = { draft: "Not sent", sent: "Sent for signing", signed: "Signed", void: "Withdrawn" };
-export const DOCUMENT_STATUS_TONE: Record<string, Tone> = { draft: "muted", sent: "warning", signed: "success", void: "muted" };
+export const DOCUMENT_STATUS_LABELS: Record<(typeof DOCUMENT_STATUSES)[number], string> = { draft: "Not sent", sent: "Sent for signing", signed: "Signed", void: "Withdrawn", declined: "Declined by the expert" };
+export const DOCUMENT_STATUS_TONE: Record<string, Tone> = { draft: "muted", sent: "warning", signed: "success", void: "muted", declined: "muted" };
 
 export type StageChangeInput = { from: PipelineStage; to: PipelineStage; rejectReason?: string | null; startedOn?: string | null; endedOn?: string | null; today: string };
 export type StageChange =
