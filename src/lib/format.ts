@@ -1,8 +1,11 @@
 export function fmtDate(d: Date | string | null | undefined): string {
   if (!d) return "–";
-  const date = typeof d === "string" ? new Date(d.length === 10 ? `${d}T00:00:00Z` : d) : d;
+  // A plain day ("2026-12-01") is shown as that day; a moment (a signature, an application) as the
+  // day it was in India, like the portal shows it (a 02:30 IST signature was "30 Nov" in UTC).
+  const dayOnly = typeof d === "string" && d.length === 10;
+  const date = typeof d === "string" ? new Date(dayOnly ? `${d}T00:00:00Z` : d) : d;
   if (Number.isNaN(date.getTime())) return "–";
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: dayOnly ? "UTC" : "Asia/Kolkata" });
 }
 
 export function fmtDateTime(d: Date | string | null | undefined): string {
