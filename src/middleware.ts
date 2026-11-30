@@ -1,5 +1,6 @@
 // The first gate for every request (the server checks again on every page, action and route):
-// public job board and job pages for anyone, /me for signed-in experts with a verified email,
+// public job board and job pages for guests and the team (signed-in experts get the same pages inside
+// the portal, /me/jobs), /me for signed-in experts with a verified email,
 // /admin and admin APIs for the team only. Experts who open /admin get a 403 page; admin APIs
 // answer 401 / 403 JSON. Someone signed in with a temporary password only reaches
 // /account/password until they change it. Without a database the app shows one page that says so.
@@ -20,7 +21,12 @@ function decide(req: NextRequest, who: Who, flags: Flags): Response {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: flags.mustChangePassword ? "Change your password first." : "This is for the FynoLabs team only." }, { status: 403 });
     return NextResponse.rewrite(new URL("/team-only", req.nextUrl.origin), { status: 403 });
   }
-  if (access.kind === "redirect") return NextResponse.redirect(new URL(access.to, req.nextUrl.origin));
+  if (access.kind === "redirect") {
+    const url = new URL(access.to, req.nextUrl.origin);
+    // A job page moving into the portal keeps its search and tracking (q, domain, utm_*, ref).
+    if (access.keepQuery) for (const [k, v] of req.nextUrl.searchParams) if (!url.searchParams.has(k)) url.searchParams.append(k, v);
+    return NextResponse.redirect(url);
+  }
   const url = new URL(access.to, req.nextUrl.origin);
   url.searchParams.set("callbackUrl", pathname + search);
   return NextResponse.redirect(url);

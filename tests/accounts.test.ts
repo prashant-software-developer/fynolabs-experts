@@ -23,11 +23,29 @@ describe("account type at sign-in", () => {
 describe("middleware access rules", () => {
   const all = ["guest", "expert", "team"] as const;
   it("public pages and the apply endpoint are open to everyone", () => {
-    for (const p of ["/", "/jobs", "/jobs/rust-systems-engineer", "/jobs/x/applied", "/join", "/privacy", "/signin", "/forgot-password", "/reset-password", "/verify-email", "/api/auth/callback/google", "/api/auth/callback/password", "/api/apply/rust-systems-engineer", "/brand/fynolabs-mark.svg", "/team-only"]) {
+    for (const p of ["/", "/jobs", "/jobs/rust-systems-engineer", "/jobs/x/applied", "/jobs/x/opengraph-image"]) {
+      for (const who of ["guest", "team"] as const) expect(accessFor(p, who), `${p} ${who}`).toEqual({ kind: "next" });
+    }
+    for (const p of ["/join", "/privacy", "/signin", "/forgot-password", "/reset-password", "/verify-email", "/api/auth/callback/google", "/api/auth/callback/password", "/api/apply/rust-systems-engineer", "/brand/fynolabs-mark.svg", "/team-only"]) {
       for (const who of all) expect(accessFor(p, who), `${p} ${who}`).toEqual({ kind: "next" });
     }
     expect(isApplyEndpoint("/api/apply/some-job")).toBe(true);
     expect(isApplyEndpoint("/api/apply/../experts/export")).toBe(false);
+  });
+
+  it("signed-in experts get the job board and job pages inside the portal", () => {
+    expect(accessFor("/", "expert")).toEqual({ kind: "redirect", to: "/me/jobs", keepQuery: true });
+    expect(accessFor("/jobs", "expert")).toEqual({ kind: "redirect", to: "/me/jobs", keepQuery: true });
+    expect(accessFor("/jobs/rust-systems-engineer", "expert")).toEqual({ kind: "redirect", to: "/me/jobs/rust-systems-engineer", keepQuery: true });
+    expect(accessFor("/jobs/rust-systems-engineer/", "expert")).toEqual({ kind: "redirect", to: "/me/jobs/rust-systems-engineer", keepQuery: true });
+    expect(accessFor("/jobs/x/applied", "expert")).toEqual({ kind: "redirect", to: "/me/jobs/x?applied=1", keepQuery: true });
+    // The share image, sign-up pages and the apply endpoint stay as they are.
+    for (const p of ["/jobs/x/opengraph-image", "/privacy", "/signin", "/join", "/api/apply/x", "/me/jobs", "/me/jobs/x"]) expect(accessFor(p, "expert"), p).toEqual({ kind: "next" });
+    // Not yet verified: the public pages (the portal would only send them to /verify-email).
+    expect(accessFor("/jobs/x", "expert", { verified: false })).toEqual({ kind: "next" });
+    expect(accessFor("/", "expert", { verified: true })).toEqual({ kind: "redirect", to: "/me/jobs", keepQuery: true });
+    // A temporary password still comes first.
+    expect(accessFor("/jobs/x", "expert", { mustChangePassword: true })).toEqual({ kind: "redirect", to: "/account/password" });
   });
 
   it("/me needs any signed-in person", () => {

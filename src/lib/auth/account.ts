@@ -35,7 +35,7 @@ export function accountKind(input: { email: string; hasTeamRow: boolean; env?: R
 export type Access =
   | { kind: "next" }
   | { kind: "signin"; to: "/signin" }
-  | { kind: "redirect"; to: "/account/password" | "/verify-email" }
+  | { kind: "redirect"; to: string; keepQuery?: boolean }
   | { kind: "forbidden" }
   | { kind: "unauthorized" };
 
@@ -58,6 +58,19 @@ export const PUBLIC_EXACT = new Set([
 ]);
 const PUBLIC_PREFIX = ["/jobs/", "/api/auth/", "/auth/", "/brand/", "/_next/"];
 
+/**
+ * The portal page for a public job page, or null: signed-in experts use the jobs inside the portal,
+ * never the public board. / and /jobs → /me/jobs; /jobs/<slug> → /me/jobs/<slug>; the thank-you page
+ * /jobs/<slug>/applied → /me/jobs/<slug>?applied=1. Anything deeper (e.g. the share image) stays public.
+ */
+export function inAppJobPath(pathname: string): string | null {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p === "/" || p === "/jobs") return "/me/jobs";
+  const m = /^\/jobs\/([^/]+)(\/applied)?$/.exec(p);
+  if (!m) return null;
+  return m[2] ? `/me/jobs/${m[1]}?applied=1` : `/me/jobs/${m[1]}`;
+}
+
 /** The public application endpoint: POST /api/apply/<job slug>. */
 export const isApplyEndpoint = (p: string) => /^\/api\/apply\/[a-z0-9-]+\/?$/.test(p);
 
@@ -69,6 +82,8 @@ export type Flags = { mustChangePassword?: boolean; verified?: boolean };
 /**
  * What the middleware does with a request:
  *  - someone signed in with a temporary password: only /account/password (and signing out) until it's changed;
+ *  - a signed-in, verified expert on the public job board or a job page: the same page inside the portal
+ *    (/me/jobs, /me/jobs/<slug>), keeping the search and tracking; the team still sees the public pages;
  *  - public pages (job board, job pages, sign-up, sign-in, password reset, brand files) and the apply endpoint: anyone;
  *  - /account/password: any signed-in person (else to /signin);
  *  - /me and /api/me: any signed-in person whose email is verified (else to /signin, or to /verify-email);
@@ -82,6 +97,12 @@ export function accessFor(pathname: string, who: Who, flags: Flags = {}): Access
   // The sign-in pages stay open, so an ended session (still carrying the flag) can always sign in again.
   if (signedIn && flags.mustChangePassword && p !== "/account/password" && !SIGN_IN_PAGES.has(p) && !p.startsWith("/api/auth/") && !p.startsWith("/brand/") && !p.startsWith("/_next/")) {
     return p.startsWith("/api/") ? { kind: "forbidden" } : { kind: "redirect", to: "/account/password" };
+  }
+  // Signed-in experts stay inside the portal: the board and job pages open there instead.
+  // (An unverified account still sees the public pages; /me would only send it to /verify-email.)
+  if (who === "expert" && flags.verified !== false) {
+    const inApp = inAppJobPath(p);
+    if (inApp) return { kind: "redirect", to: inApp, keepQuery: true };
   }
   if (PUBLIC_EXACT.has(p) || p === "/jobs" || PUBLIC_PREFIX.some((x) => p.startsWith(x)) || isApplyEndpoint(p)) return { kind: "next" };
   if (p === "/account/password") return signedIn ? { kind: "next" } : { kind: "signin", to: "/signin" };
