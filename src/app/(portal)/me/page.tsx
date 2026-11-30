@@ -89,7 +89,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [h, apps] = await Promise.all([homeData(db, ctx.expertId), ownApplications(db, ctx.expertId)]);
   const raw = one(sp.tab);
   const tab: Tab = (TABS as readonly string[]).includes(raw ?? "") ? (raw as Tab) : h.current.length || h.past.length ? "projects" : h.invites.length ? "invitations" : apps.length ? "applications" : "projects";
-  const tabHref = (t: Tab) => (t === "projects" ? "/me" : `/me?tab=${t}`);
+  // Every tab, Projects included, names itself in the address: plain /me opens the default tab, which is
+  // Applications for someone without projects, so a Projects link to /me used to bounce back there.
+  const tabHref = (t: Tab) => `/me?tab=${t}`;
   return (
     <>
       <PortalHeader title={`Welcome back, ${h.firstName}!`} />
@@ -191,18 +193,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <PortalCard>
             <ul className="divide-y divide-border">
               {apps.map((a) => (
-                <li key={a.id} className="relative flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-canvas">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-foreground/60" aria-hidden>
-                    <Send className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/me/applications/${a.id}`} className="block truncate text-[16px] text-foreground underline-offset-4 after:absolute after:inset-0 hover:underline">
-                      {a.title}
-                    </Link>
-                    <p className="mt-0.5 text-sm text-muted-foreground">Applied {fmtDate(a.createdAt)}</p>
-                  </div>
-                  <Badge tone={a.status === "hired" ? "success" : a.status === "rejected" || a.status === "withdrawn" ? "muted" : "neutral"}>{a.statusLabel}</Badge>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <li key={a.id}>
+                  <Link href={`/me/applications/${a.id}`} className="group flex flex-wrap items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-foreground/60" aria-hidden>
+                      <Send className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[16px] text-foreground underline-offset-4 group-hover:underline">{a.title}</span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">Applied {fmtDate(a.createdAt)}</span>
+                    </span>
+                    <Badge tone={a.status === "hired" ? "success" : a.status === "rejected" || a.status === "withdrawn" ? "muted" : "neutral"}>{a.statusLabel}</Badge>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  </Link>
                 </li>
               ))}
             </ul>
