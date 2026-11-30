@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "@/components/icons";
+import { ArrowRight, Search } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { one, type SearchParams } from "@/lib/filters";
 import { toPublicJob } from "@/lib/jobs-public";
 import { listPublicJobs, publicDomains } from "@/lib/server/jobs";
 import { siteName, siteUrl } from "@/lib/site";
-import { JobCard } from "@/components/jobs/job-card";
+import { JobRow } from "@/components/jobs/job-row";
+import { JobsBoardArt } from "@/components/site/jobs-board-art";
+import { siteButton } from "@/components/site/site-button";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
+
+const btnArrow = <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-1 motion-reduce:transition-none" aria-hidden />;
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = siteName();
@@ -22,6 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * The public job board, laid out like the FynoLabs website's /jobs page: a hero with the field-to-board
+ * drawing, then one row per open role. Guests and the team see it; signed-in experts get the same
+ * roles inside the portal (/me/jobs, see src/lib/auth/account.ts).
+ */
 export default async function JobBoardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const q = one(sp.q).slice(0, 100);
@@ -31,20 +40,35 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
   const jobs = rows.map(toPublicJob);
   const filtered = Boolean(q || domain);
   return (
-    <div className="space-y-12">
-      <section className="space-y-5">
-        <p className="eyebrow text-primary">{siteName()} · Expert jobs</p>
-        <h1 className="max-w-3xl text-[clamp(2rem,1.6rem+1.6vw,2.75rem)] leading-[1.1] font-light text-foreground">Expert work for frontier AI.</h1>
-        <p className="max-w-2xl text-[15px] leading-relaxed text-foreground/70">
-          Remote roles for engineers, scientists and domain experts. Write and review the problems that train and test AI models, on your own schedule.
-        </p>
-        <form method="get" role="search" className="flex flex-col gap-2 pt-2 sm:flex-row">
+    <div className="space-y-16 sm:space-y-20">
+      <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+        <div className="lg:col-span-7">
+          <p className="eyebrow text-muted-foreground">Jobs</p>
+          <h1 className="mt-6 max-w-3xl text-[clamp(2.125rem,1.6rem+2.4vw,3.25rem)] leading-[1.02] font-light text-foreground sm:mt-8">Open roles we are hiring for.</h1>
+          <p className="mt-6 max-w-2xl text-body-lg text-muted-foreground sm:mt-8">
+            Remote AI training and evaluation work for engineers, scientists and domain experts: software, medicine, law, finance, STEM and languages.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-10">
+            <a href="#roles" className={siteButton("primary")}>
+              Browse all roles {btnArrow}
+            </a>
+            <Link href="/join?mode=signup" className={siteButton("secondary")}>
+              Create your profile {btnArrow}
+            </Link>
+          </div>
+        </div>
+        {/* Six fields, one board of open roles. */}
+        <JobsBoardArt className="mx-auto h-auto w-full max-w-md lg:col-span-5 lg:max-w-none" />
+      </section>
+
+      <section id="roles" className="scroll-mt-24" aria-label="Open roles">
+        <form method="get" action="/#roles" role="search" className="flex flex-col gap-2 sm:flex-row">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search jobs</span>
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input name="q" defaultValue={q} placeholder="Search by role or skill, e.g. Rust, mathematics" className="control h-11 pl-9" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input name="q" defaultValue={q} placeholder="Search by role or skill, e.g. Rust, mathematics" className="control h-12 pl-10" />
           </label>
-          <select name="domain" defaultValue={domain} aria-label="Field" className="control h-11 sm:w-52">
+          <select name="domain" defaultValue={domain} aria-label="Field" className="control h-12 sm:w-52">
             <option value="">All fields</option>
             {domains.map((d) => (
               <option key={d} value={d}>
@@ -52,37 +76,35 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
               </option>
             ))}
           </select>
-          <button className={buttonClass("primary", "md", "h-11 px-6")}>Search</button>
+          <button className={siteButton("secondary")}>Search</button>
         </form>
-      </section>
 
-      <section className="space-y-4" aria-label="Open roles">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[15px] font-medium text-foreground">
+        <div className="mt-10 flex items-baseline justify-between gap-4 border-b border-border pb-4">
+          <h2 className="eyebrow text-muted-foreground">
             {jobs.length} open {jobs.length === 1 ? "role" : "roles"}
             {filtered ? " matching" : ""}
           </h2>
           {filtered ? (
-            <Link href="/" className="text-[13px] text-muted-foreground hover:text-foreground">
+            <Link href="/#roles" className="text-[13px] text-muted-foreground hover:text-foreground">
               Clear search
             </Link>
           ) : null}
         </div>
         {jobs.length ? (
-          <ul className="space-y-3">
+          <ul>
             {jobs.map((j) => (
-              <JobCard key={j.slug} job={j} />
+              <JobRow key={j.slug} job={j} />
             ))}
           </ul>
         ) : (
-          <div className="rounded-md border border-border">
+          <div className="border-b border-border">
             <EmptyState
               size="page"
               title={filtered ? "No roles match that search" : "No open roles right now"}
-              description={filtered ? "Try another skill or field, or clear the search." : "New roles open often. Join as an expert and we will match you when one fits."}
+              description={filtered ? "Try another skill or field, or clear the search." : "New roles open often. Create a profile and we will invite you when one fits."}
               action={
-                <Link href={filtered ? "/" : "/join?mode=signup"} className={buttonClass("secondary", "sm")}>
-                  {filtered ? "Clear search" : "Join as an expert"}
+                <Link href={filtered ? "/#roles" : "/join?mode=signup"} className={buttonClass("secondary", "sm")}>
+                  {filtered ? "Clear search" : "Create your profile"}
                 </Link>
               }
             />
@@ -90,16 +112,14 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
-      <section className="rounded-md border border-border bg-secondary/40 px-6 py-8 sm:px-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
-            <h2 className="text-lg font-light text-foreground">Not seeing your field?</h2>
-            <p className="max-w-xl text-sm leading-relaxed text-foreground/70">Create an expert profile once. When a role fits your skills, we invite you first.</p>
-          </div>
-          <Link href="/join?mode=signup" className={buttonClass("secondary", "md")}>
-            Join as an expert
-          </Link>
+      <section className="flex flex-col gap-6 border-t border-border pt-10 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-2">
+          <h2 className="text-[clamp(1.25rem,1.15rem+0.45vw,1.5rem)] leading-[1.3] font-light text-foreground">Not seeing your field?</h2>
+          <p className="max-w-xl text-small text-muted-foreground">Create an expert profile once. When a role fits your skills, we invite you first.</p>
         </div>
+        <Link href="/join?mode=signup" className={siteButton("secondary")}>
+          Create your profile {btnArrow}
+        </Link>
       </section>
     </div>
   );
