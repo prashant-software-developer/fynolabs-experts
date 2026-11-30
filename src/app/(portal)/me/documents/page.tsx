@@ -6,7 +6,6 @@ import { todayIST } from "@/lib/crm/dates";
 import { one, type SearchParams } from "@/lib/filters";
 import { dueText, istDay, ownDocuments } from "@/lib/server/portal-documents";
 import { PortalCard, PortalEmpty, PortalHeader, PortalSectionTitle } from "@/components/portal/page";
-import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { FlashFromParams } from "@/components/ui/feedback";
@@ -30,24 +29,41 @@ function Progress({ done, total }: { done: number; total: number }) {
   );
 }
 
-function Row({ href, title, line, overdue, done }: { href: string; title: string; line: string; overdue?: boolean; done?: boolean }) {
+/**
+ * One document: the whole row opens it (the button on the right says what to do there). A signed
+ * document that has changed since also gets "Sign new version", to the left of View (Prashant, 30 Nov 2026).
+ */
+function Row({ href, title, line, warn, done, newVersion }: { href: string; title: string; line: string; warn?: boolean; done?: boolean; newVersion?: string | null }) {
   return (
-    <li className="flex items-center gap-4 px-5 py-4 sm:px-6">
-      <span className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-lg sm:grid", done ? "bg-success-soft text-success" : "bg-secondary text-foreground/70")} aria-hidden>
+    <li className="group relative flex items-center gap-4 px-5 py-4 transition-colors focus-within:bg-canvas hover:bg-canvas sm:px-6">
+      <span className={cn("hidden h-9 w-9 shrink-0 place-items-center rounded-lg sm:grid", done && !newVersion ? "bg-success-soft text-success" : "bg-secondary text-foreground/70")} aria-hidden>
         <FileSignature className="h-4 w-4" />
       </span>
-      <div className="min-w-0 flex-1">
-        <Link href={href} className="block truncate text-[15px] text-foreground hover:text-primary">
+      <span className="min-w-0 flex-1">
+        {/* The link covers the whole row (after:inset-0); the new-version button sits above it. */}
+        <Link href={href} className="block text-[15px] text-foreground underline-offset-4 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none group-hover:underline sm:truncate">
           {title}
         </Link>
-        <p className={cn("text-[13px]", overdue ? "text-warning" : "text-muted-foreground")}>{line}</p>
-      </div>
-      {done ? <Badge tone="success">Done</Badge> : null}
-      <Link href={href} className={buttonClass("secondary", "sm")}>
-        View
-      </Link>
+        <span className={cn("block text-[13px]", warn ? "text-warning" : "text-muted-foreground")}>{line}</span>
+      </span>
+      {newVersion ? (
+        <Link href={`/me/documents/${newVersion}`} className={cn(buttonClass("primary", "sm"), "relative z-10 shrink-0")}>
+          Sign new version
+        </Link>
+      ) : null}
+      <span className={cn(buttonClass(done ? "secondary" : "primary", "sm"), "shrink-0")} aria-hidden>
+        {done ? "View" : "Review and sign"}
+      </span>
     </li>
   );
+}
+
+/** The line under a signed document's title. */
+function signedLine(d: { signedAt: Date | null; newVersion: string | null; earlier: boolean }): string {
+  const on = d.signedAt ? `Signed ${istDay(d.signedAt)}` : "Signed";
+  if (d.newVersion) return `${on} · New version to sign`;
+  if (d.earlier) return `${on} · Earlier version`;
+  return on;
 }
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -77,8 +93,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <PortalCard className="overflow-hidden">
                 <ul className="divide-y divide-border">
                   {toSign.map((d) => {
+                    if (d.replaces)
+                      return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={`New version · you signed the earlier one${d.replaces.signedAt ? ` on ${istDay(d.replaces.signedAt)}` : ""}`} />;
                     const line = dueText(d.dueOn, today);
-                    return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={line} overdue={line.startsWith("Overdue")} />;
+                    return <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={line} warn={line.startsWith("Overdue")} />;
                   })}
                 </ul>
               </PortalCard>
@@ -94,7 +112,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <PortalCard className="overflow-hidden">
                 <ul className="divide-y divide-border">
                   {signed.map((d) => (
-                    <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={d.signedAt ? `Signed ${istDay(d.signedAt)}` : "Signed"} done />
+                    <Row key={d.ref} href={`/me/documents/${d.ref}`} title={d.title} line={signedLine(d)} warn={Boolean(d.newVersion)} newVersion={d.newVersion} done />
                   ))}
                 </ul>
               </PortalCard>

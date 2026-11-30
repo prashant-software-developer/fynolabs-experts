@@ -75,7 +75,7 @@ export async function homeData(db: DB, expertId: string) {
   const score = profile ? completeness(profile, Boolean(cv)) : null;
   const tasks: HomeTask[] = [];
   for (const d of docs)
-    tasks.push({ key: `doc-${d.ref}`, due: d.dueOn, title: `Sign: ${d.title}`, body: "Read it and sign in the portal. It takes a minute.", href: `/me/documents/${d.ref}`, cta: "Review and sign" });
+    tasks.push({ key: `doc-${d.ref}`, due: d.dueOn, title: `Sign${d.replaces ? " the new version" : ""}: ${d.title}`, body: d.replaces ? "We've updated it since you signed. Read the new version and sign it in the portal." : "Read it and sign in the portal. It takes a minute.", href: `/me/documents/${d.ref}`, cta: d.replaces ? "Sign new version" : "Review and sign" });
   if (score && score.percent < 100)
     tasks.push({ key: "profile", due: null, title: "Complete your profile", body: `${score.percent}% done. Still missing: ${score.missing.map((m) => m.label.toLowerCase()).slice(0, 3).join(", ")}${score.missing.length > 3 ? "…" : ""}.`, href: "/me/profile", cta: "Complete profile" });
   const det = details[0];

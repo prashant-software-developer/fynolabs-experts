@@ -1,7 +1,7 @@
 // The two documents every expert signs in the portal (Prashant, 26 Nov 2026: "wording like this,
 // legally", modelled on the click-through NDA and data agreement AI data platforms use). Written
-// for FynoLabs: Shakshi Patel, sole proprietor, trading as FynoLabs, under Indian law with Lucknow
-// as the seat. No GSTIN or street address here (those stay in Company/Legal/Registration). The
+// for FynoLabs: Shakshi Patel, sole proprietor, trading as FynoLabs, under Indian law with Ahmedabad,
+// Gujarat as the seat and courts (Prashant, 30 Nov 2026: "accounts and courts are in Ahmedabad"). No GSTIN or street address here (those stay in Company/Legal/Registration). The
 // expert is identified by the details filled in when they sign: {{full_name}}, {{email}},
 // {{country}}, {{date}}. Body format: one paragraph per line, "# " a heading, "1.1<tab>" a clause.
 // Draft for review by a lawyer before experts rely on it.
@@ -38,7 +38,7 @@ const NDA = [
   "7.1\tA breach of this Agreement may cause harm that money alone cannot put right, so FynoLabs and any Client may seek an injunction or other urgent relief, in addition to any other remedy. The Contractor is responsible for losses that FynoLabs or a Client suffers because of the Contractor’s breach.",
   "# 8. General",
   "8.1\tThis Agreement is personal to the Contractor, who may not assign or transfer it. FynoLabs may assign it to any successor to its business.",
-  "8.2\tThis Agreement is governed by the laws of India. The parties will first try to settle any dispute by discussion within fifteen (15) days of notice. Any dispute not settled will be resolved by arbitration under the Arbitration and Conciliation Act, 1996 before a sole arbitrator appointed by agreement (or otherwise under that Act). The seat and venue of arbitration is Lucknow, Uttar Pradesh, and the language is English. Subject to that, the courts at Lucknow have exclusive jurisdiction; either party may seek urgent interim relief from any competent court.",
+  "8.2\tThis Agreement is governed by the laws of India. The parties will first try to settle any dispute by discussion within fifteen (15) days of notice. Any dispute not settled will be resolved by arbitration under the Arbitration and Conciliation Act, 1996 before a sole arbitrator appointed by agreement (or otherwise under that Act). The seat and venue of arbitration is Ahmedabad, Gujarat, and the language is English. Subject to that, the courts at Ahmedabad have exclusive jurisdiction; either party may seek urgent interim relief from any competent court.",
   "8.3\tThis Agreement, together with any engagement letter or contractor agreement between the parties, is the whole agreement on its subject. It may be changed only in writing accepted by both parties. If any part is unenforceable, the rest remains in force. A failure or delay in enforcing a right is not a waiver of it.",
   "8.4\tNotices may be sent by email to hello@fynolabs.si and to the Contractor’s email below. This Agreement may be signed electronically under the Information Technology Act, 2000, and that signature is as valid as a handwritten one.",
   "# Signatures",
@@ -77,7 +77,7 @@ const DATA = [
   "8.2\tApart from the payment terms agreed for the work, FynoLabs makes no promise about how or whether it uses Submissions.",
   "# 9. General",
   "9.1\tClauses 2 to 8 continue after this Agreement or the Contractor’s work ends.",
-  "9.2\tThis Agreement is governed by the laws of India. Disputes are resolved as set out in the Non-Disclosure Agreement between the parties: discussion first, then arbitration with its seat in Lucknow, Uttar Pradesh, with the courts at Lucknow having exclusive jurisdiction subject to that.",
+  "9.2\tThis Agreement is governed by the laws of India. Disputes are resolved as set out in the Non-Disclosure Agreement between the parties: discussion first, then arbitration with its seat in Ahmedabad, Gujarat, with the courts at Ahmedabad having exclusive jurisdiction subject to that.",
   "9.3\tThis Agreement, the Non-Disclosure Agreement and any engagement letter or contractor agreement between the parties are the whole agreement on their subjects. If they conflict on ownership of Submissions, this Agreement prevails. It may be changed only in writing accepted by both parties. If any part is unenforceable, the rest remains in force. This Agreement may be signed electronically under the Information Technology Act, 2000.",
   "# Signatures",
   "For FynoLabs: Shakshi Patel, Proprietor",

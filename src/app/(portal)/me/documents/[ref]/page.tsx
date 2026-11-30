@@ -106,7 +106,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const profile = await signerProfile(db, ctx.expertId);
   const signed = doc.status === "signed";
   const fileSrc = `/api/me/documents/${doc.ref}`;
-  const line = signed ? (doc.signedAt ? `Signed ${istDay(doc.signedAt)}` : "Signed") : dueText(doc.dueOn, todayIST());
+  const line = signed
+    ? doc.signedAt
+      ? `Signed ${istDay(doc.signedAt)}`
+      : "Signed"
+    : doc.replaces
+      ? "New version"
+      : dueText(doc.dueOn, todayIST());
   const defaultName = profile?.fullName ?? "";
 
   const signForm =
@@ -146,6 +152,27 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <Notice tone="success" title={`${one(sp.signed) === "1" ? "Thank you. " : ""}Signed by ${doc.signedName ?? "you"}${doc.signedAt ? ` on ${istDay(doc.signedAt)}` : ""}`}>
             {doc.signMethod === "upload" ? "You uploaded a signed copy" : doc.signMethod === "typed" ? "Signed electronically by typing your name" : "Recorded by the FynoLabs team"}
             {doc.signedAt ? ` (${istDateTime(doc.signedAt)})` : ""}. Keep a copy: use Download / print.
+          </Notice>
+        ) : null}
+
+        {doc.replaces ? (
+          <Notice tone="info" title="A new version of a document you signed">
+            You signed the earlier version{doc.replaces.signedAt ? ` on ${istDay(doc.replaces.signedAt)}` : ""}, and{" "}
+            <Link href={`/me/documents/${doc.replaces.ref}`} className="text-primary underline-offset-4 hover:underline">
+              that signature stays on record
+            </Link>
+            . We&apos;ve changed the text since: read this version and sign it below. Until you do, the version you signed continues to apply.
+          </Notice>
+        ) : null}
+
+        {signed && doc.newVersion ? (
+          <Notice tone="warning" title="This document has a new version">
+            This is the version you signed. It stays on record. We&apos;ve since changed the text: read the new version and sign it.
+            <span className="mt-3 block">
+              <Link href={`/me/documents/${doc.newVersion}`} className={buttonClass("primary", "sm")}>
+                Sign new version
+              </Link>
+            </span>
           </Notice>
         ) : null}
 

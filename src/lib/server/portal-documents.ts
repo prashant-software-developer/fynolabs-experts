@@ -52,24 +52,53 @@ export function parseRef(ref: string | null | undefined): DocRef | null {
   return m ? { kind: m[1].toLowerCase() as "t" | "d", id: m[2].toLowerCase() } : null;
 }
 
-export type DocumentToSign = { ref: string; title: string; kind: string; dueOn: string | null };
+export type DocumentToSign = {
+  ref: string;
+  title: string;
+  kind: string;
+  dueOn: string | null;
+  /** A new version of a document they signed before: that earlier signature (it stays on record). */
+  replaces?: { ref: string; signedAt: Date | null };
+};
 
-/** What the expert still has to sign: required templates without a signed row, then rows sent to them. */
+/**
+ * What the expert still has to sign: required templates they haven't signed (or signed only in an
+ * earlier version: the team changed the text since), then rows sent to them.
+ */
 export async function documentsToSign(db: DB, expertId: string): Promise<DocumentToSign[]> {
   const [templates, rows] = await Promise.all([
     db
-      .select({ id: documentTemplates.id, title: documentTemplates.title, kind: documentTemplates.kind })
+      .select({ id: documentTemplates.id, title: documentTemplates.title, kind: documentTemplates.kind, body: documentTemplates.body, version: templateVersion })
       .from(documentTemplates)
       .where(and(eq(documentTemplates.requiredForAll, true), eq(documentTemplates.active, true)))
       .orderBy(asc(documentTemplates.position), asc(documentTemplates.createdAt)),
     db
-      .select({ id: expertDocuments.id, title: expertDocuments.title, kind: expertDocuments.kind, status: expertDocuments.status, templateId: expertDocuments.templateId, dueOn: expertDocuments.dueOn })
+      .select({
+        id: expertDocuments.id,
+        title: expertDocuments.title,
+        kind: expertDocuments.kind,
+        status: expertDocuments.status,
+        templateId: expertDocuments.templateId,
+        dueOn: expertDocuments.dueOn,
+        signedAt: expertDocuments.signedAt,
+        signedFields: expertDocuments.signedFields,
+        signedBody: expertDocuments.signedBody,
+      })
       .from(expertDocuments)
       .where(and(eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, ["sent", "signed"])))
       .orderBy(asc(expertDocuments.createdAt)),
   ]);
-  const handled = new Set(rows.map((r) => r.templateId).filter(Boolean));
-  const fromTemplates = templates.filter((t) => !handled.has(t.id)).map((t) => ({ ref: `t-${t.id}`, title: t.title, kind: t.kind, dueOn: null }));
+  const fromTemplates: DocumentToSign[] = [];
+  for (const t of templates) {
+    const own = rows.filter((r) => r.templateId === t.id);
+    const item = { ref: `t-${t.id}`, title: t.title, kind: t.kind, dueOn: null };
+    if (!own.length) fromTemplates.push(item);
+    else if (own.some((r) => r.status === "sent")) continue; // listed below, as sent by the team
+    else if (own.every((r) => onEarlierVersion(r, t))) {
+      const [last] = latestSignedFirst(own);
+      fromTemplates.push({ ...item, replaces: { ref: `d-${last.id}`, signedAt: last.signedAt } });
+    }
+  }
   const sent = rows.filter((r) => r.status === "sent").map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, dueOn: r.dueOn }));
   return [...fromTemplates, ...sent];
 }
@@ -78,20 +107,37 @@ export async function documentsToSignCount(db: DB, expertId: string): Promise<nu
   return (await documentsToSign(db, expertId)).length;
 }
 
-export type SignedListItem = { ref: string; title: string; kind: string; signedAt: Date | null };
+export type SignedListItem = {
+  ref: string;
+  title: string;
+  kind: string;
+  signedAt: Date | null;
+  /** The document changed since they signed: the new version to sign (its ref). */
+  newVersion: string | null;
+  /** They signed the same document again later (a newer version): this one stays on record. */
+  earlier: boolean;
+};
 
 /** The Documents page: what is left to sign, what is signed, and the progress. */
 export async function ownDocuments(db: DB, expertId: string) {
   const [toSign, signedRows] = await Promise.all([
     documentsToSign(db, expertId),
     db
-      .select({ id: expertDocuments.id, title: expertDocuments.title, kind: expertDocuments.kind, signedAt: expertDocuments.signedAt })
+      .select({ id: expertDocuments.id, title: expertDocuments.title, kind: expertDocuments.kind, signedAt: expertDocuments.signedAt, templateId: expertDocuments.templateId })
       .from(expertDocuments)
       .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.status, "signed")))
-      .orderBy(desc(expertDocuments.signedAt), desc(expertDocuments.createdAt)),
+      .orderBy(sql`${expertDocuments.signedAt} desc nulls last`, desc(expertDocuments.createdAt)),
   ]);
-  const signed: SignedListItem[] = signedRows.map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, signedAt: r.signedAt }));
-  return { toSign, signed, done: signed.length, total: toSign.length + signed.length };
+  const updates = new Map(toSign.filter((d) => d.replaces).map((d) => [d.replaces!.ref, d.ref]));
+  const seen = new Set<string>();
+  const signed: SignedListItem[] = signedRows.map((r) => {
+    const later = r.templateId ? seen.has(r.templateId) : false;
+    if (r.templateId) seen.add(r.templateId);
+    const ref = `d-${r.id}`;
+    return { ref, title: r.title, kind: r.kind, signedAt: r.signedAt, newVersion: later ? null : (updates.get(ref) ?? null), earlier: later };
+  });
+  const done = signed.filter((d) => !d.newVersion && !d.earlier).length;
+  return { toSign, signed, done, total: toSign.length + done };
 }
 
 // ---------------------------------------------------------------- dates
@@ -170,6 +216,62 @@ export function fillBody(body: string, values: Record<string, string>, ticked: R
       return out;
     })
     .join("\n");
+}
+
+// ---------------------------------------------------------------- versions (a changed document is signed again)
+
+/**
+ * A template's version: a hash of its text and its PDF. Saved with every signature (signed_fields
+ * template_version), so when the team changes the document the experts who signed it are asked to
+ * sign the new version. Their earlier signature stays on record, unchanged.
+ */
+const templateVersion = sql<string>`encode(sha256(convert_to(coalesce(${documentTemplates.body}, ''), 'UTF8') || coalesce(${documentTemplates.data}, decode('', 'hex'))), 'hex')`;
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const bodyPatterns = new Map<string, RegExp>();
+
+/** True when `signed` is `body` filled in (any values, any boxes ticked): the text they signed is this one. */
+export function signedFromBody(body: string, signed: string): boolean {
+  let re = bodyPatterns.get(body);
+  if (!re) {
+    const lines = body
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map((line) => {
+        const box = BOX.exec(line);
+        const rest = box ? line.slice(box[0].length) : line;
+        // split() with a capturing pattern: even parts are the text, odd parts the placeholder names
+        // (a filled-in value is one line: the form cleans line breaks out of what is typed).
+        const text = rest
+          .split(TOKEN)
+          .map((part, i) => (i % 2 ? "[^\\n]*?" : escapeRe(part)))
+          .join("");
+        return box ? `${escapeRe(box[1])}[☐☑]${text}` : text;
+      });
+    re = new RegExp(`^${lines.join("\n")}$`);
+    if (bodyPatterns.size > 50) bodyPatterns.clear();
+    bodyPatterns.set(body, re);
+  }
+  return re.test(signed.replace(/\r\n?/g, "\n"));
+}
+
+type SignedRecord = { signedFields: Record<string, string> | null; signedBody: string | null };
+
+/**
+ * Was this signature given on an earlier version of the template? By the version saved when they
+ * signed; for signatures from before versions were saved (30 Nov 2026), by comparing the text they
+ * signed with the template's text now. An older signature on a PDF counts as current.
+ */
+export function onEarlierVersion(row: SignedRecord, t: { version: string; body: string | null }): boolean {
+  const saved = row.signedFields?.template_version;
+  if (saved) return saved !== t.version;
+  if (row.signedBody && t.body?.trim()) return !signedFromBody(t.body, row.signedBody);
+  return false;
+}
+
+/** Signed rows, the latest signature first. */
+function latestSignedFirst<R extends { status: string; signedAt: Date | null }>(rows: R[]): R[] {
+  return rows.filter((r) => r.status === "signed").sort((a, b) => (b.signedAt?.getTime() ?? 0) - (a.signedAt?.getTime() ?? 0));
 }
 
 export type BodySeg = string | { key: string };
@@ -399,6 +501,8 @@ type TemplateRow = {
   hasPdf: boolean;
   requiredForAll: boolean;
   active: boolean;
+  /** Its version now (text and PDF): see templateVersion. */
+  version: string;
 };
 
 const templateCols = {
@@ -413,6 +517,7 @@ const templateCols = {
   hasPdf: sql<boolean>`(${documentTemplates.data} is not null)`,
   requiredForAll: documentTemplates.requiredForAll,
   active: documentTemplates.active,
+  version: templateVersion,
 };
 
 async function templateRow(db: DB, id: string): Promise<TemplateRow | null> {
@@ -427,22 +532,47 @@ async function templateBytes(db: DB, id: string): Promise<Uint8Array | null> {
 }
 
 type DocRow = typeof expertDocuments.$inferSelect;
-type Found = { ref: string; row: DocRow | null; template: TemplateRow | null };
+type Found = {
+  ref: string;
+  row: DocRow | null;
+  template: TemplateRow | null;
+  /** A new version to sign (template ref): their earlier signature. */
+  replaces?: { ref: string; signedAt: Date | null } | null;
+  /** A signed row whose document changed since: the new version to sign. */
+  newVersion?: string | null;
+};
 
-/** The expert's own row, or an active required template; a template they already have a row for points at that row. */
+/** Their live rows for one template (sent or signed), newest first. */
+async function ownTemplateRows(db: DB, expertId: string, templateId: string) {
+  return db
+    .select({ id: expertDocuments.id, status: expertDocuments.status, signedAt: expertDocuments.signedAt, signedFields: expertDocuments.signedFields, signedBody: expertDocuments.signedBody })
+    .from(expertDocuments)
+    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.templateId, templateId), inArray(expertDocuments.status, [...LIVE])))
+    .orderBy(desc(expertDocuments.createdAt));
+}
+
+const askedForAll = (t: TemplateRow | null): t is TemplateRow => Boolean(t && t.active && t.requiredForAll);
+
+/**
+ * The expert's own row, or an active required template. A template they already have a row for
+ * points at that row, unless all they signed is an earlier version: then the template is the new
+ * version to sign.
+ */
 async function findDocument(db: DB, expertId: string, ref: string): Promise<Found | { redirect: string } | null> {
   const r = parseRef(ref);
   if (!r || !isUuid(expertId)) return null;
   if (r.kind === "t") {
-    const [own] = await db
-      .select({ id: expertDocuments.id })
-      .from(expertDocuments)
-      .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.templateId, r.id), inArray(expertDocuments.status, [...LIVE])))
-      .orderBy(desc(expertDocuments.createdAt))
-      .limit(1);
-    if (own) return { redirect: `d-${own.id}` };
+    const own = await ownTemplateRows(db, expertId, r.id);
+    const sent = own.find((o) => o.status === "sent");
+    if (sent) return { redirect: `d-${sent.id}` };
     const t = await templateRow(db, r.id);
-    if (!t || !t.active || !t.requiredForAll) return null;
+    const signed = latestSignedFirst(own);
+    if (signed.length) {
+      const current = askedForAll(t) ? signed.find((o) => !onEarlierVersion(o, t)) : signed[0];
+      if (current || !askedForAll(t)) return { redirect: `d-${(current ?? signed[0]).id}` };
+      return { ref: `t-${t.id}`, row: null, template: t, replaces: { ref: `d-${signed[0].id}`, signedAt: signed[0].signedAt } };
+    }
+    if (!askedForAll(t)) return null;
     return { ref: `t-${t.id}`, row: null, template: t };
   }
   const [row] = await db
@@ -451,7 +581,14 @@ async function findDocument(db: DB, expertId: string, ref: string): Promise<Foun
     .where(and(eq(expertDocuments.id, r.id), eq(expertDocuments.expertId, expertId), inArray(expertDocuments.status, [...LIVE])))
     .limit(1);
   if (!row) return null;
-  return { ref: `d-${row.id}`, row, template: row.templateId ? await templateRow(db, row.templateId) : null };
+  const template = row.templateId ? await templateRow(db, row.templateId) : null;
+  let newVersion: string | null = null;
+  if (row.status === "signed" && askedForAll(template) && onEarlierVersion(row, template)) {
+    const own = await ownTemplateRows(db, expertId, template.id);
+    const settled = own.some((o) => o.status === "sent" || !onEarlierVersion(o, template));
+    if (!settled) newVersion = `t-${template.id}`;
+  }
+  return { ref: `d-${row.id}`, row, template, newVersion };
 }
 
 export type DocFile = { id: string | null; filename: string; mime: string; size: number | null; pdf: boolean };
@@ -480,6 +617,12 @@ export type PortalDocument = {
   signMethod: string | null;
   signedHash: string | null;
   signedIp: string | null;
+  /** The template's version now (saved with the signature). */
+  templateVersion: string | null;
+  /** To sign: a new version of a document they signed before (that earlier signature stays on record). */
+  replaces: { ref: string; signedAt: Date | null } | null;
+  /** Signed: the document changed since, and this is the new version to sign (its ref). */
+  newVersion: string | null;
 };
 
 const isPdfFile = (filename: string, mime: string | null) => mime === "application/pdf" || /\.pdf$/i.test(filename);
@@ -532,6 +675,9 @@ async function describe(db: DB, expertId: string, found: Found): Promise<PortalD
     signMethod: row?.signMethod ?? null,
     signedHash: row?.signedHash ?? null,
     signedIp: row?.signedIp ?? null,
+    templateVersion: t?.version ?? null,
+    replaces: found.replaces ?? null,
+    newVersion: found.newVersion ?? null,
   };
 }
 
@@ -628,13 +774,12 @@ async function writeSigned(db: DB, expertId: string, doc: PortalDocument, patch:
     return hit[0]?.id ?? null;
   }
   if (!doc.templateId) return null;
-  // Someone may have signed (or the team sent it) in the meantime.
-  const [other] = await db
-    .select({ id: expertDocuments.id })
-    .from(expertDocuments)
-    .where(and(eq(expertDocuments.expertId, expertId), eq(expertDocuments.templateId, doc.templateId), inArray(expertDocuments.status, [...LIVE])))
-    .limit(1);
-  if (other) return null;
+  // The team may have changed the document since it was shown; someone may have signed it (or the team
+  // sent it) in the meantime. A signature on an earlier version doesn't count: this is the new one.
+  const t = await templateRow(db, doc.templateId);
+  if (!t || (doc.templateVersion && t.version !== doc.templateVersion)) return null;
+  const others = await ownTemplateRows(db, expertId, doc.templateId);
+  if (others.some((o) => o.status !== "signed" || !onEarlierVersion(o, t))) return null;
   const [row] = await db
     .insert(expertDocuments)
     .values({ expertId, kind: doc.kind, title: doc.title, templateId: doc.templateId, viewedAt: now, createdBy: PORTAL_EMAIL, createdAt: now, ...common })
@@ -661,6 +806,9 @@ export type SignResult = { ok: true; ref: string; id: string } | { ok: false; me
 
 const failed = (message: string): SignResult => ({ ok: false, message, errors: {} });
 
+/** Which version of the template they signed (none for a PDF the team uploaded for them). */
+const versionField = (doc: PortalDocument): Record<string, string> => (doc.templateId && doc.templateVersion ? { template_version: doc.templateVersion } : {});
+
 /** Signs one of their documents by typing their name (text templates: filled in, with the boxes ticked). */
 export async function signDocument(db: DB, expertId: string, ref: string, input: SignInput, now: Date = new Date()): Promise<SignResult> {
   const doc = await documentForExpert(db, expertId, ref);
@@ -682,7 +830,7 @@ export async function signDocument(db: DB, expertId: string, ref: string, input:
   if (Object.keys(errors).length || !name) return { ok: false, message: "Check the highlighted fields.", errors };
 
   const auto = autoValues(profile, now);
-  const signedFields: Record<string, string> = { full_name: name, email: profile.email ?? "", date: auto.date, consent: "yes" };
+  const signedFields: Record<string, string> = { full_name: name, email: profile.email ?? "", date: auto.date, consent: "yes", ...versionField(doc) };
   let signedBody: string | null = null;
   let hash: string;
   if (text != null) {
@@ -740,7 +888,7 @@ export async function uploadSignedCopy(
       signedUserAgent: cleanText(input.userAgent, 500),
       signedHash: sha256(input.file.bytes),
       signedBody: null,
-      signedFields: { full_name: name, email: profile?.email ?? "", file: pdfName(input.file.filename) },
+      signedFields: { full_name: name, email: profile?.email ?? "", file: pdfName(input.file.filename), ...versionField(doc) },
     },
     now,
   );
@@ -894,7 +1042,7 @@ export type TemplateListRow = {
 /** Per template: how many experts signed it and how many have it waiting (sent). */
 async function templateCounts(db: DB, templateId?: string): Promise<Map<string, { signed: number; waiting: number }>> {
   const rows = await db
-    .select({ templateId: expertDocuments.templateId, status: expertDocuments.status, n: sql<number>`count(*)::int` })
+    .select({ templateId: expertDocuments.templateId, status: expertDocuments.status, n: sql<number>`count(distinct ${expertDocuments.expertId})::int` })
     .from(expertDocuments)
     .where(and(templateId ? eq(expertDocuments.templateId, templateId) : isNotNull(expertDocuments.templateId), inArray(expertDocuments.status, ["sent", "signed"])))
     .groupBy(expertDocuments.templateId, expertDocuments.status);
@@ -1093,14 +1241,16 @@ export async function sendDocument(
     const t = await getTemplate(db, templateId);
     if (!t || !t.active) return { ok: false, reason: "Pick an active template." };
     if (!t.hasPdf && !t.body?.trim()) return { ok: false, reason: "That template has no text or PDF yet." };
-    const [open] = await db
-      .select({ status: expertDocuments.status, sentAt: expertDocuments.sentAt, signedAt: expertDocuments.signedAt })
+    // Refused while it waits for them, or once they signed this version (an earlier version: send the new one).
+    const own = await db
+      .select({ status: expertDocuments.status, sentAt: expertDocuments.sentAt, signedAt: expertDocuments.signedAt, signedFields: expertDocuments.signedFields, signedBody: expertDocuments.signedBody })
       .from(expertDocuments)
       .where(and(eq(expertDocuments.expertId, e.id), eq(expertDocuments.templateId, t.id), inArray(expertDocuments.status, [...LIVE])))
-      .orderBy(desc(expertDocuments.createdAt))
-      .limit(1);
-    if (open?.status === "sent") return { ok: false, reason: `${e.name} already has “${t.title}” to sign${open.sentAt ? ` (sent ${istDay(open.sentAt)})` : ""}.` };
-    if (open?.status === "signed") return { ok: false, reason: `${e.name} signed “${t.title}”${open.signedAt ? ` on ${istDay(open.signedAt)}` : ""}.` };
+      .orderBy(desc(expertDocuments.createdAt));
+    const open = own.find((o) => o.status === "sent");
+    if (open) return { ok: false, reason: `${e.name} already has “${t.title}” to sign${open.sentAt ? ` (sent ${istDay(open.sentAt)})` : ""}.` };
+    const current = own.find((o) => o.status === "signed" && !onEarlierVersion(o, t));
+    if (current) return { ok: false, reason: `${e.name} signed “${t.title}”${current.signedAt ? ` on ${istDay(current.signedAt)}` : ""}.` };
     title = title ?? t.title;
     kind = t.kind;
     tplId = t.id;

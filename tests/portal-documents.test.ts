@@ -40,6 +40,7 @@ import {
   sha256,
   signDocument,
   signerProfile,
+  signedFromBody,
   signFields,
   signingDate,
   teamRecordPage,
@@ -304,6 +305,110 @@ describe("documents the team sends", () => {
   });
 });
 
+describe("a changed document is signed again (new versions)", () => {
+  // Prashant, 30 Nov 2026: when the NDA (or any document) changes, someone who signed it gets
+  // "Sign new version"; their earlier signature stays on record.
+  const TERMS_V1 = "# Terms\nI, {{full_name}}, agree to these terms. Courts: Lucknow.\n☐ I agree.";
+  const TERMS_V2 = "# Terms\nI, {{full_name}}, agree to these terms. Courts: Ahmedabad, Gujarat.\n☐ I agree.";
+  let termsId: string;
+  let chitra: string;
+  let dan: string;
+  let legacyId: string;
+  let danFirst: string;
+  const terms = (body: string, extra: { description?: string } = {}) =>
+    saveTemplate(db, TEAM, { id: termsId, title: "Versioned terms", kind: "agreement", body, requiredForAll: true, active: true, position: 5, ...extra });
+
+  beforeAll(async () => {
+    const t = await saveTemplate(db, TEAM, { title: "Versioned terms", kind: "agreement", body: TERMS_V1, requiredForAll: true, active: true, position: 5 });
+    if (!t.ok) throw new Error("template not saved");
+    termsId = t.id;
+    [{ id: chitra }] = await db.insert(experts).values({ fullName: "Chitra Iyer", email: "chitra.iyer@example.org", country: "India" }).returning({ id: experts.id });
+    [{ id: dan }] = await db.insert(experts).values({ fullName: "Dan Example", email: "dan.example@example.org", country: "India" }).returning({ id: experts.id });
+  });
+  afterAll(async () => {
+    // Later tests count the required templates: this one is turned off again.
+    await db.update(documentTemplates).set({ active: false }).where(eq(documentTemplates.id, termsId));
+  });
+
+  it("tells whether a signed text was made from a template's text", () => {
+    expect(signedFromBody("Hi {{full_name}}.\n☐ Yes\n☐ Maybe (optional)", "Hi Asha Rao.\n☑ Yes\n☐ Maybe (optional)")).toBe(true);
+    expect(signedFromBody("Hi {{full_name}}.", "Hi a.*(b)$ [c].")).toBe(true);
+    expect(signedFromBody("Pay $5 (approx.) to {{x}} [now]?", "Pay $5 (approx.) to Ben [now]?")).toBe(true);
+    expect(signedFromBody("Hi {{full_name}}.\r\nBye.", "Hi Asha.\nBye.")).toBe(true);
+    expect(signedFromBody("Hi {{full_name}}.", "Hello Asha.")).toBe(false);
+    expect(signedFromBody("Hi {{full_name}}.", "Hi Asha.\nAn extra line.")).toBe(false);
+    expect(signedFromBody(TERMS_V2, fillBody(TERMS_V1, { full_name: "Asha" }, new Set([0])))).toBe(false);
+  });
+
+  it("keeps a signature current while the text is the same: by the saved version, or (older signatures) by the text", async () => {
+    // A signature from before versions were saved (like the NDAs signed before 30 Nov 2026).
+    [{ id: legacyId }] = await db
+      .insert(expertDocuments)
+      .values({ expertId: chitra, kind: "agreement", title: "Versioned terms", templateId: termsId, status: "signed", signedAt: NOW, signMethod: "typed", signedName: "Chitra Iyer", signedBody: fillBody(TERMS_V1, { full_name: "Chitra Iyer" }, new Set([0])), signedFields: { full_name: "Chitra Iyer", email: "chitra.iyer@example.org", consent: "yes" }, createdBy: "expert-portal" })
+      .returning({ id: expertDocuments.id });
+    expect((await documentsToSign(db, chitra)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
+    expect(await documentForExpert(db, chitra, `t-${termsId}`)).toEqual({ redirect: `d-${legacyId}` });
+    // Signed now: the version goes in with the signature.
+    const res = await signDocument(db, dan, `t-${termsId}`, { name: "Dan Example", ticked: [0], consent: true }, NOW);
+    expect(res).toMatchObject({ ok: true });
+    if (!res.ok) return;
+    danFirst = res.id;
+    const [row] = await db.select({ f: expertDocuments.signedFields }).from(expertDocuments).where(eq(expertDocuments.id, res.id));
+    expect(row.f?.template_version).toMatch(/^[0-9a-f]{64}$/);
+    expect((await documentsToSign(db, dan)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
+    // Saving the template without changing its text (a new description) asks nobody again.
+    expect(await terms(TERMS_V1, { description: "Our terms." })).toMatchObject({ ok: true });
+    expect((await documentsToSign(db, dan)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
+    expect((await documentsToSign(db, chitra)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
+  });
+
+  it("asks for the new version when the text changes: Sign new version on the signed row, the earlier signature kept", async () => {
+    expect(await terms(TERMS_V2)).toMatchObject({ ok: true });
+    const todo = await documentsToSign(db, chitra);
+    expect(todo.find((d) => d.ref === `t-${termsId}`)).toEqual({ ref: `t-${termsId}`, title: "Versioned terms", kind: "agreement", dueOn: null, replaces: { ref: `d-${legacyId}`, signedAt: NOW } });
+    expect((await documentsToSign(db, dan)).find((d) => d.ref === `t-${termsId}`)?.replaces?.ref).toBe(`d-${danFirst}`);
+    const own = await ownDocuments(db, chitra);
+    expect(own.signed).toEqual([{ ref: `d-${legacyId}`, title: "Versioned terms", kind: "agreement", signedAt: NOW, newVersion: `t-${termsId}`, earlier: false }]);
+    expect(own.done).toBe(0);
+    expect(own.total).toBe(own.toSign.length);
+    // The signed copy says a new version waits; the template ref opens the new text to sign.
+    expect((await docOf(chitra, `d-${legacyId}`)).newVersion).toBe(`t-${termsId}`);
+    const next = await docOf(chitra, `t-${termsId}`);
+    expect(next).toMatchObject({ status: "to_sign", id: null, replaces: { ref: `d-${legacyId}`, signedAt: NOW } });
+    expect(next.body).toContain("Ahmedabad");
+
+    const LATER = new Date("2026-11-30T09:30:00Z");
+    const res = await signDocument(db, chitra, `t-${termsId}`, { name: "Chitra Iyer", ticked: [0], consent: true }, LATER);
+    expect(res).toMatchObject({ ok: true });
+    if (!res.ok) return;
+    expect(res.id).not.toBe(legacyId);
+    // Both signatures stay: the earlier one with its own text, untouched.
+    const rows = await db.select().from(expertDocuments).where(and(eq(expertDocuments.expertId, chitra), eq(expertDocuments.templateId, termsId)));
+    expect(rows.map((r) => r.status)).toEqual(["signed", "signed"]);
+    expect(rows.find((r) => r.id === legacyId)?.signedBody).toContain("Courts: Lucknow.");
+    expect(rows.find((r) => r.id === res.id)?.signedBody).toContain("Courts: Ahmedabad, Gujarat.");
+    expect((await documentsToSign(db, chitra)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
+    expect((await ownDocuments(db, chitra)).signed).toEqual([
+      { ref: `d-${res.id}`, title: "Versioned terms", kind: "agreement", signedAt: LATER, newVersion: null, earlier: false },
+      { ref: `d-${legacyId}`, title: "Versioned terms", kind: "agreement", signedAt: NOW, newVersion: null, earlier: true },
+    ]);
+    expect(await documentForExpert(db, chitra, `t-${termsId}`)).toEqual({ redirect: `d-${res.id}` });
+    expect((await docOf(chitra, `d-${legacyId}`)).newVersion).toBeNull();
+    // Signed once is enough: the template ref now points at the new signature.
+    expect(await signDocument(db, chitra, `t-${termsId}`, { name: "Chitra Iyer", ticked: [0], consent: true }, LATER)).toMatchObject({ ok: false });
+    // The team's list counts people, not signatures.
+    expect((await listTemplates(db)).find((t) => t.id === termsId)).toMatchObject({ signed: 2 });
+    // The team can send the new version to someone on an earlier one, not to someone on this one.
+    expect(await sendDocument(db, TEAM, { email: "chitra.iyer@example.org", templateId: termsId }, "2026-11-30")).toMatchObject({ ok: false, reason: expect.stringMatching(/signed/) });
+    const sent = await sendDocument(db, TEAM, { email: "dan.example@example.org", templateId: termsId }, "2026-11-30");
+    expect(sent).toMatchObject({ ok: true });
+    if (!sent.ok) return;
+    // Then the sent copy is what Dan signs (listed once, not twice).
+    expect((await documentsToSign(db, dan)).filter((d) => d.title === "Versioned terms")).toEqual([{ ref: `d-${sent.id}`, title: "Versioned terms", kind: "agreement", dueOn: null }]);
+    expect(await documentForExpert(db, dan, `t-${termsId}`)).toEqual({ redirect: `d-${sent.id}` });
+  });
+});
+
 describe("the printable record", () => {
   it("shows the signed text and the certificate, every value escaped", () => {
     const doc: PortalDocument = {
@@ -325,6 +430,9 @@ describe("the printable record", () => {
       signMethod: "typed",
       signedHash: "ab".repeat(32),
       signedIp: "203.0.113.7",
+      templateVersion: null,
+      replaces: null,
+      newVersion: null,
     };
     const html = recordHtml(expertRecordPage(doc, "other@example.org", "NDA"));
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
