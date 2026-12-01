@@ -2,9 +2,9 @@
 // (linkExpertForAccount in accounts.ts). Every function here takes the expert id from the signed-in
 // session only (see src/lib/auth/expert.ts), so an expert can only ever read or change their own
 // record. Tested in tests/portal.test.ts.
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import { applications, dataRequests, expertDetails, expertFiles, expertPayout, experts, jobs, type Expert } from "@/db/schema";
+import { applications, dataRequests, expertDetails, expertFiles, expertPayout, experts, jobs, projects, type Expert } from "@/db/schema";
 import { APPLICATION_STATUS_FOR_EXPERT, AVAILABILITY, DOMAINS, isOneOf, type ApplicationStatus } from "@/lib/constants";
 import { answerText, type Answer } from "@/lib/forms/job-fields";
 import { toCountryName } from "@/lib/countries";
@@ -188,12 +188,81 @@ export async function setOwnConsent(db: DB, expertId: string, value: "yes" | "no
 /** Their applications with the expert-facing status (internal notes are never selected). */
 export async function ownApplications(db: DB, expertId: string) {
   const rows = await db
-    .select({ id: applications.id, status: applications.status, createdAt: applications.createdAt, updatedAt: applications.updatedAt, title: jobs.title, slug: jobs.slug, jobStatus: jobs.status, visibility: jobs.visibility, closesOn: jobs.closesOn })
+    .select({
+      id: applications.id,
+      status: applications.status,
+      stage: applications.stage,
+      stageChangedAt: applications.stageChangedAt,
+      createdAt: applications.createdAt,
+      updatedAt: applications.updatedAt,
+      title: jobs.title,
+      slug: jobs.slug,
+      jobStatus: jobs.status,
+      visibility: jobs.visibility,
+      closesOn: jobs.closesOn,
+      // The project's name, as the expert already sees it on its documents (SOW), to match them up.
+      projectName: projects.name,
+    })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .leftJoin(projects, eq(projects.id, jobs.projectId))
     .where(eq(applications.expertId, expertId))
     .orderBy(desc(applications.createdAt));
   return rows.map((r) => ({ ...r, statusLabel: APPLICATION_STATUS_FOR_EXPERT[r.status as ApplicationStatus] ?? "Received", linkable: r.visibility !== "internal" && r.jobStatus !== "draft" }));
+}
+
+/**
+ * Where an application sits on Home (1 Dec 2026, Prashant: "first offers, if accepted then it goes into
+ * project, saved and other applied"): selected or documents sent = an offer (accept it by signing the
+ * role's documents); signed or active = a project; ended, rejected or withdrawn = past; the rest = applied.
+ */
+export type HomeBucket = "offer" | "project" | "applied" | "past";
+export function bucketOf(a: { stage: string; status: string }): HomeBucket {
+  if (a.status === "withdrawn" || a.stage === "rejected" || a.stage === "ended") return "past";
+  if (a.stage === "selected" || a.stage === "documents") return "offer";
+  if (a.stage === "signed" || a.stage === "active") return "project";
+  return "applied";
+}
+
+/**
+ * One offer or project, for its page: the role, where it stands and since when, and the project's
+ * name (the documents for it carry the same name). Nothing internal: no partner, pay or notes.
+ */
+export async function ownOffer(db: DB, expertId: string, id: string) {
+  const [r] = await db
+    .select({ id: applications.id, stage: applications.stage, status: applications.status, stageChangedAt: applications.stageChangedAt, createdAt: applications.createdAt, title: jobs.title, slug: jobs.slug, summary: jobs.summary, visibility: jobs.visibility, jobStatus: jobs.status, projectName: projects.name })
+    .from(applications)
+    .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .leftJoin(projects, eq(projects.id, jobs.projectId))
+    .where(and(eq(applications.id, id), eq(applications.expertId, expertId)));
+  if (!r) return null;
+  return { ...r, bucket: bucketOf(r), roleHref: r.visibility !== "internal" && r.jobStatus !== "draft" ? `/me/jobs/${r.slug}` : null };
+}
+
+// ---------- Saved roles ----------
+// Kept on the expert's own record (experts.attributes.saved_jobs: role slugs, newest first), so no new table.
+
+const SAVED_MAX = 50;
+
+export async function savedSlugs(db: DB, expertId: string): Promise<string[]> {
+  const [r] = await db.select({ a: experts.attributes }).from(experts).where(eq(experts.id, expertId)).limit(1);
+  const v = (r?.a as { saved_jobs?: unknown } | null)?.saved_jobs;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, SAVED_MAX) : [];
+}
+
+/** Saves or un-saves a role; returns whether it is saved now. */
+export async function toggleSaved(db: DB, expertId: string, slug: string): Promise<boolean> {
+  const clean = slug.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{0,150}$/.test(clean)) return false;
+  const list = await savedSlugs(db, expertId);
+  const saved = !list.includes(clean);
+  const next = saved ? [clean, ...list].slice(0, SAVED_MAX) : list.filter((x) => x !== clean);
+  await db
+    .update(experts)
+    .set({ attributes: sql`jsonb_set(coalesce(${experts.attributes}, '{}'::jsonb), '{saved_jobs}', ${JSON.stringify(next)}::jsonb)` })
+    .where(eq(experts.id, expertId));
+  await logActivity(db, { entityType: "expert", entityId: expertId, actor: PORTAL_ACTOR, action: saved ? "role_saved" : "role_unsaved", detail: { slug: clean } });
+  return saved;
 }
 
 /**

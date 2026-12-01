@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { ownExpertId } from "@/lib/auth/expert";
 import { checkCvUpload } from "@/lib/server/cv";
-import { completeness, isStep, ONBOARDING_STEPS, ownCv, ownProfile, requestDeletion, saveStep, setOwnConsent, uploadOwnCv, type StepValues } from "@/lib/server/portal";
+import { completeness, isStep, ONBOARDING_STEPS, ownCv, ownProfile, requestDeletion, saveStep, setOwnConsent, toggleSaved, uploadOwnCv, type StepValues } from "@/lib/server/portal";
 import { confirmAvailability } from "@/lib/server/portal-home";
 
 export type StepFormState = { errors?: Record<string, string>; values?: StepValues; message?: string };
@@ -75,4 +75,15 @@ export async function requestMyDeletion(fd: FormData) {
   const res = await requestDeletion(await getDb(), id, String(fd.get("note") ?? ""));
   revalidatePath("/me", "layout");
   redirect(toAccount("data", res.created ? "Request received. We will delete your data and confirm by email within 30 days." : "We already have your request and are working on it."));
+}
+
+/** Save a role for later, or take it off Saved (Home → Saved). Goes back to where it was pressed. */
+export async function toggleSavedRole(fd: FormData) {
+  const id = await me();
+  const slug = String(fd.get("slug") ?? "");
+  const back = String(fd.get("back") ?? "");
+  const saved = await toggleSaved(await getDb(), id, slug);
+  revalidatePath("/me");
+  const to = back.startsWith("/me") && !back.startsWith("//") ? back.split("?")[0] + (back.includes("tab=saved") ? "?tab=saved" : "") : "/me?tab=saved";
+  redirect(msg(to, "ok", saved ? "Saved. Find it under Home → Saved." : "Removed from Saved."));
 }

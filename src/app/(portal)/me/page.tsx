@@ -1,22 +1,25 @@
 import Link from "next/link";
-import { BriefcaseBusiness, ChevronDown, ChevronRight, Mail, Send } from "@/components/icons";
+import { Bookmark, BriefcaseBusiness, ChevronDown, ChevronRight, FileSignature, Mail, Send } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
 import { fmtDate } from "@/lib/format";
-import { ownApplications } from "@/lib/server/portal";
+import { toPublicJob } from "@/lib/jobs-public";
+import { listPublicJobs } from "@/lib/server/jobs";
+import { bucketOf, ownApplications, savedSlugs } from "@/lib/server/portal";
 import { homeData, type HomeTask } from "@/lib/server/portal-home";
+import { ownDocuments } from "@/lib/server/portal-documents";
 import { rateText } from "@/lib/server/payouts";
 import { PortalCard, PortalEmpty, PortalHeader, PortalTabs } from "@/components/portal/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
 import { FlashFromParams } from "@/components/ui/feedback";
-import { confirmMyAvailability } from "./actions";
+import { confirmMyAvailability, toggleSavedRole } from "./actions";
 
 export const metadata = { title: "Home" };
 
-const TABS = ["projects", "invitations", "applications"] as const;
+const TABS = ["offers", "projects", "applications", "saved"] as const;
 type Tab = (typeof TABS)[number];
 
 function dueText(due: string | null): { text: string; urgent: boolean } | null {
@@ -85,16 +88,67 @@ function ProjectRow({ p }: { p: Project }) {
   );
 }
 
+type App = Awaited<ReturnType<typeof ownApplications>>[number];
+
+/** Applications as rows: the whole row opens the application. */
+function AppList({ apps }: { apps: App[] }) {
+  return (
+    <PortalCard>
+      <ul className="divide-y divide-border">
+        {apps.map((a) => (
+          <li key={a.id}>
+            <Link href={`/me/applications/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
+              <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
+                <Send className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">Applied {fmtDate(a.createdAt)}</span>
+              </span>
+              <Badge tone={a.status === "rejected" || a.status === "withdrawn" ? "muted" : "neutral"}>{a.statusLabel}</Badge>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </PortalCard>
+  );
+}
+
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const ctx = await portalContext("/me");
   if (ctx.kind !== "expert") return null;
   const db = await getDb();
-  const [h, apps] = await Promise.all([homeData(db, ctx.expertId), ownApplications(db, ctx.expertId)]);
-  const raw = one(sp.tab);
-  const tab: Tab = (TABS as readonly string[]).includes(raw ?? "") ? (raw as Tab) : h.current.length || h.past.length ? "projects" : h.invites.length ? "invitations" : apps.length ? "applications" : "projects";
-  // Every tab, Projects included, names itself in the address: plain /me opens the default tab, which is
-  // Applications for someone without projects, so a Projects link to /me used to bounce back there.
+  const [h, allApps, saved, open, docs] = await Promise.all([homeData(db, ctx.expertId), ownApplications(db, ctx.expertId), savedSlugs(db, ctx.expertId), listPublicJobs(db), ownDocuments(db, ctx.expertId)]);
+  // Home's tabs (1 Dec 2026, Prashant): Offers first (accept one by signing its documents, then it moves
+  // to Projects), Projects, Applications (with invitations and past ones), Saved roles.
+  // An offer is accepted once its documents are signed: the NDA and at least one of its project's
+  // documents, none left to sign. It shows under Projects ("Starting soon") until the team moves the stage on.
+  const ndaToSign = docs.toSign.filter((d) => !d.project && d.kind === "nda").length;
+  const toSignFor = (projectName: string | null) => (projectName ? docs.toSign.filter((d) => d.project === projectName).length : 0);
+  const accepted = (a: (typeof allApps)[number]) => !ndaToSign && Boolean(a.projectName) && toSignFor(a.projectName) === 0 && docs.signed.some((d) => d.project === a.projectName);
+  const offers = allApps.filter((a) => bucketOf(a) === "offer" && !accepted(a));
+  const started = allApps.filter((a) => bucketOf(a) === "project" || (bucketOf(a) === "offer" && accepted(a)));
+  const applied = allApps.filter((a) => bucketOf(a) === "applied");
+  const pastApps = allApps.filter((a) => bucketOf(a) === "past");
+  const openBySlug = new Map(open.map((j) => [j.slug, j]));
+  const savedJobs = saved.map((sl) => openBySlug.get(sl)).filter((j): j is NonNullable<typeof j> => Boolean(j)).map(toPublicJob);
+  const appliedSlugs = new Set(allApps.map((a) => a.slug));
+  const projectCount = h.current.length + started.length;
+  const raw = one(sp.tab) === "invitations" ? "applications" : one(sp.tab);
+  const tab: Tab = (TABS as readonly string[]).includes(raw ?? "")
+    ? (raw as Tab)
+    : offers.length
+      ? "offers"
+      : projectCount || h.past.length
+        ? "projects"
+        : applied.length || h.invites.length || pastApps.length
+          ? "applications"
+          : savedJobs.length
+            ? "saved"
+            : "offers";
+  // Every tab names itself in the address: plain /me opens the default tab, so a link to /me alone could bounce.
   const tabHref = (t: Tab) => `/me?tab=${t}`;
   return (
     <>
@@ -119,19 +173,67 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <PortalTabs
         label="Your work"
         tabs={[
-          { href: tabHref("projects"), label: "Projects", active: tab === "projects", count: h.current.length },
-          { href: tabHref("invitations"), label: "Invitations", active: tab === "invitations", count: h.invites.length },
-          { href: tabHref("applications"), label: "Applications", active: tab === "applications", count: apps.length },
+          { href: tabHref("offers"), label: "Offers", active: tab === "offers", count: offers.length },
+          { href: tabHref("projects"), label: "Projects", active: tab === "projects", count: projectCount },
+          { href: tabHref("applications"), label: "Applications", active: tab === "applications", count: applied.length + h.invites.length },
+          { href: tabHref("saved"), label: "Saved", active: tab === "saved", count: savedJobs.length },
         ]}
       />
 
+      {tab === "offers" ? (
+        offers.length ? (
+          <PortalCard>
+            <ul className="divide-y divide-border">
+              {offers.map((o) => {
+                const n = toSignFor(o.projectName) + ndaToSign;
+                return (
+                  <li key={o.id}>
+                    <Link href={`/me/offers/${o.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
+                      <span className={`${TILE} bg-primary text-primary-foreground`} aria-hidden>
+                        <FileSignature className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{o.title}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">Offer received {fmtDate(o.stageChangedAt)}</span>
+                      </span>
+                      <Badge tone={n ? "warning" : "info"} pill>
+                        {n ? `${n} to sign` : "Waiting for documents"}
+                      </Badge>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </PortalCard>
+        ) : (
+          <PortalEmpty title="No offers right now" description="When you're selected for a role, the offer shows here. Accept it by signing its documents, and it moves to Projects." />
+        )
+      ) : null}
+
       {tab === "projects" ? (
         <div className="space-y-5">
-          {h.current.length ? (
+          {projectCount ? (
             <PortalCard>
               <ul className="divide-y divide-border">
                 {h.current.map((p) => (
                   <ProjectRow key={p.id} p={p} />
+                ))}
+                {/* Accepted offers (documents signed) that have no placement yet: starting soon. */}
+                {started.map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/me/offers/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas">
+                      <span className={`${TILE} bg-primary text-primary-foreground`} aria-hidden>
+                        <BriefcaseBusiness className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{a.stage === "active" ? `Active since ${fmtDate(a.stageChangedAt)}` : "Accepted · we confirm your start date by email"}</span>
+                      </span>
+                      <Badge tone={a.stage === "active" ? "success" : "info"}>{a.stage === "active" ? "Active" : "Starting soon"}</Badge>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </PortalCard>
@@ -164,59 +266,94 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       ) : null}
 
-      {tab === "invitations" ? (
-        h.invites.length ? (
-          <PortalCard>
-            <ul className="divide-y divide-border">
-              {h.invites.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                  <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
-                    <Mail className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[16px] text-foreground sm:truncate">{i.title}</p>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                      Invited {fmtDate(i.createdAt)}
-                      {i.closesOn ? ` · Closes ${fmtDate(i.closesOn)}` : ""}
-                    </p>
-                  </div>
-                  <Link href={`/me/jobs/${i.slug}`} className={buttonClass("primary", "sm")}>
-                    View and apply
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </PortalCard>
-        ) : (
-          <PortalEmpty title="No invitations right now" description="When our team thinks a role fits you, the invitation shows here." />
-        )
+      {tab === "applications" ? (
+        <div className="space-y-6">
+          {h.invites.length ? (
+            <section className="space-y-3" aria-labelledby="invited">
+              <h3 id="invited" className="text-[15px] text-muted-foreground">
+                Invited to apply <span className="tabular">({h.invites.length})</span>
+              </h3>
+              <PortalCard>
+                <ul className="divide-y divide-border">
+                  {h.invites.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                      <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
+                        <Mail className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-[16px] text-foreground sm:truncate">{i.title}</p>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                          Invited {fmtDate(i.createdAt)}
+                          {i.closesOn ? ` · Closes ${fmtDate(i.closesOn)}` : ""}
+                        </p>
+                      </div>
+                      <Link href={`/me/jobs/${i.slug}`} className={buttonClass("primary", "sm")}>
+                        View and apply
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </PortalCard>
+            </section>
+          ) : null}
+          {applied.length ? (
+            <AppList apps={applied} />
+          ) : h.invites.length ? null : (
+            <PortalEmpty
+              title="No applications in review"
+              description="Apply to an open role and you can follow it here."
+              action={
+                <Link href="/me/jobs" className={buttonClass("secondary", "sm")}>
+                  Browse open roles
+                </Link>
+              }
+            />
+          )}
+          {pastApps.length ? (
+            <details className="group">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-[15px] text-foreground/80 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="h-4 w-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden />
+                Past applications <span className="tabular text-muted-foreground">({pastApps.length})</span>
+              </summary>
+              <div className="mt-3">
+                <AppList apps={pastApps} />
+              </div>
+            </details>
+          ) : null}
+        </div>
       ) : null}
 
-      {tab === "applications" ? (
-        apps.length ? (
+      {tab === "saved" ? (
+        savedJobs.length ? (
           <PortalCard>
             <ul className="divide-y divide-border">
-              {apps.map((a) => (
-                <li key={a.id}>
-                  <Link href={`/me/applications/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
-                    <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
-                      <Send className="h-5 w-5" />
+              {savedJobs.map((j) => (
+                <li key={j.slug} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
+                    <Bookmark className="h-5 w-5" />
+                  </span>
+                  <Link href={`/me/jobs/${j.slug}`} className="group min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{j.title}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {[j.domains[0], j.employmentLabel, j.closesOn ? `Apply by ${fmtDate(j.closesOn)}` : null].filter(Boolean).join(" · ")}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
-                      <span className="mt-0.5 block text-sm text-muted-foreground">Applied {fmtDate(a.createdAt)}</span>
-                    </span>
-                    <Badge tone={a.status === "hired" ? "success" : a.status === "rejected" || a.status === "withdrawn" ? "muted" : "neutral"}>{a.statusLabel}</Badge>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>
+                  {appliedSlugs.has(j.slug) ? <Badge tone="success">Applied</Badge> : null}
+                  <form action={toggleSavedRole}>
+                    <input type="hidden" name="slug" value={j.slug} />
+                    <input type="hidden" name="back" value="/me?tab=saved" />
+                    <SubmitButton size="sm" variant="ghost" pendingText="Removing…">
+                      Remove
+                    </SubmitButton>
+                  </form>
                 </li>
               ))}
             </ul>
           </PortalCard>
         ) : (
           <PortalEmpty
-            title="No applications yet"
-            description="Apply to an open role and you can follow it here."
+            title="Nothing saved yet"
+            description="Press Save on a role you'd like to come back to. Roles that close drop off this list."
             action={
               <Link href="/me/jobs" className={buttonClass("secondary", "sm")}>
                 Browse open roles

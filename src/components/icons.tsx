@@ -18,6 +18,7 @@ export {
   SealCheck as BadgeCheck,
   Money as Banknote,
   ChartBar as BarChart3,
+  BookmarkSimple as Bookmark,
   Briefcase,
   Briefcase as BriefcaseBusiness,
   Buildings as Building2,

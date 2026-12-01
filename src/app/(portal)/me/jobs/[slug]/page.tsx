@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Briefcase, Check, Info, MapPin, Pencil, Sparkle } from "@/components/icons";
+import { ArrowLeft, ArrowUpRight, Bookmark, Briefcase, Check, Info, MapPin, Pencil, Sparkle } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { getAccount } from "@/lib/auth/session";
@@ -9,7 +9,7 @@ import { fmtDate } from "@/lib/format";
 import { prefillFromProfile, type FormValues } from "@/lib/forms/job-fields";
 import { toPublicJob, type PublicJob, type PublicState } from "@/lib/jobs-public";
 import { applicantFields, listPublicJobs } from "@/lib/server/jobs";
-import { ownApplications, ownCv, ownProfile } from "@/lib/server/portal";
+import { ownApplications, ownCv, ownProfile, savedSlugs } from "@/lib/server/portal";
 import { jobForPage } from "@/lib/server/public-jobs";
 import { ApplyForm } from "@/components/jobs/apply-form";
 import { JobPublicView } from "@/components/jobs/public-job";
@@ -18,7 +18,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { Notice } from "@/components/ui/feedback";
+import { SubmitButton } from "@/components/ui/client";
+import { FlashFromParams, Notice } from "@/components/ui/feedback";
+import { toggleSavedRole } from "../../actions";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
@@ -204,7 +206,8 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
   }
   const { job, state } = found;
   const pub = toPublicJob(job);
-  const [fields, profile, cv, apps, others] = await Promise.all([applicantFields(db, job.id), ownProfile(db, ctx.expertId), ownCv(db, ctx.expertId), ownApplications(db, ctx.expertId), listPublicJobs(db)]);
+  const [fields, profile, cv, apps, others, saved] = await Promise.all([applicantFields(db, job.id), ownProfile(db, ctx.expertId), ownCv(db, ctx.expertId), ownApplications(db, ctx.expertId), listPublicJobs(db), savedSlugs(db, ctx.expertId)]);
+  const isSaved = saved.includes(job.slug);
 
   // The form starts from the profile; the email is the account's and can't be changed here.
   let values: FormValues = profile ? prefillFromProfile(fields, profile) : {};
@@ -261,6 +264,7 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <BackToJobs />
+      <FlashFromParams ok={one(sp.ok)} />
       {one(sp.applied) === "1" ? (
         <Notice tone="success" title="Application received">
           Thank you. We read every application, and if your profile fits we&apos;ll email you about the next steps.
@@ -396,9 +400,14 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
                   <a href="#apply" className={cn(buttonClass("primary", "md"), "w-full")}>
                     Apply now
                   </a>
-                  <Link href="/me/jobs" className={cn(buttonClass("secondary", "md"), "w-full")}>
-                    Explore more roles
-                  </Link>
+                  <form action={toggleSavedRole}>
+                    <input type="hidden" name="slug" value={job.slug} />
+                    <input type="hidden" name="back" value={`/me/jobs/${job.slug}`} />
+                    <SubmitButton variant="secondary" className="w-full" pendingText={isSaved ? "Removing…" : "Saving…"}>
+                      <Bookmark className="h-4 w-4" weight={isSaved ? "fill" : "regular"} aria-hidden />
+                      {isSaved ? "Saved" : "Save for later"}
+                    </SubmitButton>
+                  </form>
                 </div>
                 <p className="text-[13px] text-muted-foreground">Takes a few minutes: most answers come from your profile.</p>
               </>
