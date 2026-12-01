@@ -141,7 +141,7 @@ describe("public listing rules", () => {
     const html = renderToStaticMarkup(createElement(JobPublicView, { job: pub }));
     const ld = JSON.stringify(jobPostingJsonLd(pub, { url: "https://jobs.example.test/jobs/x", siteName: "FynoLabs", siteUrl: "https://jobs.example.test", logoUrl: "https://jobs.example.test/brand/fynolabs-mark.svg", descriptionHtml: renderMarkdown(job.description) }));
     expect(html).toContain("Scientific Coding Expert - Mathematics");
-    expect(html).toContain("AI data partner (via FynoLabs)");
+    expect(html).toContain("AI data partner");
     for (const text of [html, ld]) {
       expect(text).not.toContain(partner.name);
       expect(text).not.toMatch(/acme/i);
@@ -171,7 +171,7 @@ describe("create a job from a requirement", () => {
   it("prefills title, skills, fields, countries, minimum years and openings; rate note only for money roles", async () => {
     const [req] = await db.select().from(requirements).where(sql`${requirements.title} like 'Rust%'`);
     const v = jobPrefillFromRequirement(req, { withRateNote: false });
-    expect(v).toMatchObject({ title: "Rust Systems Engineer", partnerId: req.partnerId, requirementId: req.id, skills: "rust, linux, docker, kubernetes", domains: ["Software"], countriesAllowed: "United States", countriesBlocked: "US-CA, US-CT, US-IL", minYears: "5", openings: "2", internalRateNote: "", publicCompanyLabel: "AI data partner (via FynoLabs)" });
+    expect(v).toMatchObject({ title: "Rust Systems Engineer", partnerId: req.partnerId, requirementId: req.id, skills: "rust, linux, docker, kubernetes", domains: ["Software"], countriesAllowed: "United States", countriesBlocked: "US-CA, US-CT, US-IL", minYears: "5", openings: "2", internalRateNote: "", publicCompanyLabel: "AI data partner" });
     expect(jobPrefillFromRequirement(req, { withRateNote: true }).internalRateNote).toBe(req.rateNote);
     const [p] = await db.select().from(partners).where(eq(partners.id, req.partnerId));
     for (const t of [v.title, v.summary, v.description]) {

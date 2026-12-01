@@ -30,6 +30,7 @@ import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { AutoSubmitSelect, SelectAll } from "@/components/ui/client";
 import { BulkApply, BulkBar, BulkMenu } from "@/components/ui/bulk-bar";
 import { ListViewTabs } from "@/components/crm/list-view-tabs";
+import { addExpertToView } from "./actions";
 import { cn } from "@/components/ui/cn";
 import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/field";
@@ -173,10 +174,11 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
           save={saveExpertView}
           update={updateExpertView}
           remove={deleteExpertView}
+          addMember={active && manageable && can(user.role, "groups.manage") ? { action: addExpertToView, members: Boolean(active.config.filters.group) } : null}
         />
 
         <Toolbar
-          hidden={{ v: active?.id, cols: sp.cols !== undefined ? one(sp.cols) : null, layout: layout !== "table" ? layout : null, size: layout !== "table" ? one(sp.size) : null, sort: one(sp.sort) ? f.sort : null, dir: one(sp.dir) ? f.dir : null }}
+          hidden={{ v: active?.id, group: f.group || null, cols: sp.cols !== undefined ? one(sp.cols) : null, layout: layout !== "table" ? layout : null, size: layout !== "table" ? one(sp.size) : null, sort: one(sp.sort) ? f.sort : null, dir: one(sp.dir) ? f.dir : null }}
           clearHref={filtered ? clearHref : null}
           end={
             <>

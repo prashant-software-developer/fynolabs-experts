@@ -1,21 +1,24 @@
 "use server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { experts } from "@/db/schema";
 import { authorize, bounce, isForbidden } from "@/lib/auth/guard";
 import { authorizeIn } from "@/lib/auth/section-guard";
-import { canSeeMoney } from "@/lib/auth/permissions";
+import { can, canSeeMoney } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { CV_CONSENT, EXPERT_STATUSES, isOneOf } from "@/lib/constants";
 import { parseExpertForm, type ExpertFormValues } from "@/lib/forms/expert";
 import { logActivity } from "@/lib/server/activity";
 import { checkCvUpload, saveUploadedCv } from "@/lib/server/cv";
-import { deleteExpertOnRequest, findDuplicates, getExpert, isUuid, type Duplicate } from "@/lib/server/experts";
+import { deleteExpertOnRequest, findDuplicates, getExpert, isUuid, listExperts, type Duplicate } from "@/lib/server/experts";
+import { addGroupMembers, createGroup } from "@/lib/server/referrals";
+import { parseExpertFilters } from "@/lib/filters";
+import { normalizeEmail } from "@/lib/normalize";
 import { addToRequirement } from "@/lib/server/submissions";
-import { createView, deleteView, updateView } from "@/lib/server/views";
-import { configFromParams, viewHref } from "@/lib/views";
+import { createView, deleteView, getView, updateView } from "@/lib/server/views";
+import { configFromParams, paramsFromConfig, viewHref } from "@/lib/views";
 
 export type ExpertFormState = {
   values?: ExpertFormValues;
@@ -221,5 +224,40 @@ export async function deleteExpertView(fd: FormData) {
     const res = await deleteView(db, user, String(fd.get("id") ?? ""));
     if (!res.ok) redirect(back("/admin/experts", "error", res.reason));
     redirect(back("/admin/experts", "ok", "View deleted."));
+  });
+}
+
+/**
+ * "+ Add member" on an open saved view (1 Dec 2026, Prashant: "I should be able to add new member from
+ * here"). The first time, the view becomes a list of people: a group named after it holds everyone the
+ * view shows now, and the view filters by that group from then on. Then the expert with this email joins it.
+ */
+export async function addExpertToView(fd: FormData) {
+  await bounce("/admin/experts", async () => {
+    const user = await requireUser();
+    if (!can(user.role, "groups.manage")) redirect(back("/admin/experts", "error", "Your role can't change who is in a view."));
+    const id = String(fd.get("id") ?? "");
+    const email = normalizeEmail(String(fd.get("email") ?? ""));
+    const db = await getDb();
+    const view = await getView(db, user, id);
+    if (!view) redirect(back("/admin/experts", "error", "That view no longer exists."));
+    if (!email) redirect(back(viewHref(view.id, view.config), "error", "Type the expert's email."));
+    const [expert] = await db.select({ id: experts.id, name: experts.fullName }).from(experts).where(sql`lower(${experts.email}) = ${email}`).limit(1);
+    if (!expert) redirect(back(viewHref(view.id, view.config), "error", `No expert in the hub has ${email}. Add them first (New expert), then add them here.`));
+    let config = view.config;
+    let groupId = config.filters.group ?? "";
+    if (!groupId) {
+      const g = await createGroup(db, user, view.name);
+      groupId = g.id;
+      // Everyone the view shows now stays in it.
+      const now = await listExperts(db, { ...parseExpertFilters(Object.fromEntries(paramsFromConfig(view.config))), page: 1 }, { limit: 2000, offset: 0, meEmail: user.email });
+      if (now.rows.length) await addGroupMembers(db, user, groupId, { expertIds: now.rows.map((r) => r.id) });
+      config = { ...config, filters: { group: groupId } };
+      const res = await updateView(db, user, view.id, { config });
+      if (!res.ok) redirect(back(viewHref(view.id, view.config), "error", res.reason));
+    }
+    const add = await addGroupMembers(db, user, groupId, { expertIds: [expert.id] });
+    if (!add.ok) redirect(back(viewHref(view.id, config), "error", add.reason));
+    redirect(back(viewHref(view.id, config), "ok", add.added ? `${expert.name} added to ${view.name}.` : `${expert.name} is already in ${view.name}.`));
   });
 }

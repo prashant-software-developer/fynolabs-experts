@@ -489,7 +489,7 @@ export const jobs = hub.table(
     id: uuid("id").primaryKey().defaultRandom(),
     slug: text("slug").notNull(),
     title: text("title").notNull(),
-    publicCompanyLabel: text("public_company_label").notNull().default("AI data partner (via FynoLabs)"),
+    publicCompanyLabel: text("public_company_label").notNull().default("AI data partner"),
     partnerId: uuid("partner_id").references(() => partners.id, { onDelete: "set null" }),
     requirementId: uuid("requirement_id").references(() => requirements.id, { onDelete: "set null" }),
     summary: text("summary"),

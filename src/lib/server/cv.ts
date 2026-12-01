@@ -73,7 +73,10 @@ export async function readCv(db: DB, file: FileRow): Promise<CvFile | null> {
 export function checkCvUpload(file: { name: string; type: string; size: number }): string | null {
   if (!file.size) return "Choose a file first.";
   if (file.size > MAX_CV_BYTES) return "CVs can be up to 4 MB.";
-  const okType = CV_TYPES[file.type] || /\.(pdf|docx?|txt|rtf)$/i.test(file.name);
+  // The name must end in a CV extension (the browser's type alone can say anything, and some browsers
+  // send none for .docx, so the extension is the rule; a known wrong type is refused too).
+  const ext = /\.(pdf|docx?|txt|rtf)$/i.test(file.name);
+  const okType = ext && (!file.type || file.type === "application/octet-stream" || Boolean(CV_TYPES[file.type]));
   if (!okType) return "Upload a PDF, Word document or text file.";
   return null;
 }

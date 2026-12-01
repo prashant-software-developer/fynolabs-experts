@@ -43,7 +43,7 @@ describe("job board 26 Nov 2026", () => {
       if (!r.ok) continue;
       expect(await setJobState(db, { email: "test@xocket.sh", role: "admin" }, r.id, { status: "open", visibility: "public" }), n.title).toMatchObject({ ok: true });
       const found = await getJob(db, r.id);
-      expect(found?.job).toMatchObject({ status: "open", visibility: "public", publicCompanyLabel: "AI data partner (via FynoLabs)" });
+      expect(found?.job).toMatchObject({ status: "open", visibility: "public", publicCompanyLabel: "AI data partner" });
     }
   });
 });

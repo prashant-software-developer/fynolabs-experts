@@ -184,7 +184,7 @@ export const APPLICATION_STATUS_FOR_EXPERT: Record<ApplicationStatus, string> = 
 };
 
 /** The public company label a job gets unless the team types another one. Never a client's name. */
-export const DEFAULT_COMPANY_LABEL = "AI data partner (via FynoLabs)";
+export const DEFAULT_COMPANY_LABEL = "AI data partner";
 
 const LABELS: Record<string, string> = {
   applicant: "Applicant",

@@ -14,12 +14,14 @@ import type { DB } from "@/db/client";
 import { activity, discordLinks, experts } from "@/db/schema";
 import { normalizeEmail } from "@/lib/normalize";
 import { maskEmail } from "@/lib/auth/permissions";
-import { sendEmail } from "@/lib/server/email";
+import { brandedEmail, sendEmail } from "@/lib/server/email";
+import { overLimit, recordAttempt } from "@/lib/server/rate-limit";
 
 export const CODE_MINUTES = 15;
 export const MAX_ATTEMPTS = 5;
 export const MAX_SENDS_PER_HOUR = 3;
 const JOIN_URL = "https://experts.fynolabs.si/join";
+const DISCORD_INVITE = "https://discord.gg/jWGKZ33Ymu";
 
 type Env = Record<string, string | undefined>;
 
@@ -128,6 +130,10 @@ export async function startVerification(i: Interaction, deps: Deps): Promise<str
   const sentInWindow = windowStart === now ? 0 : (link?.codesSent ?? 0);
   if (sentInWindow >= MAX_SENDS_PER_HOUR) return "You've asked for several codes already. Please wait an hour, or use the last code we sent.";
 
+  // And at most a few emails an hour to any one address, whichever Discord account asks (the same
+  // limit as the site's own code emails), so nobody can flood someone's inbox from several accounts.
+  if (await overLimit(db, "mail_email", email, now)) return "We've sent several codes to that email already. Please wait an hour, or use the last code we sent.";
+
   const code = (deps.makeCode ?? (() => String(randomInt(0, 1_000_000)).padStart(6, "0")))();
   const values = {
     discordUsername: user.global_name || user.username || null,
@@ -144,11 +150,18 @@ export async function startVerification(i: Interaction, deps: Deps): Promise<str
   else await db.insert(discordLinks).values({ discordUserId: user.id, ...values });
 
   const first = expert.fullName.split(/\s+/)[0] || "there";
-  const sent = await sendEmail({
-    to: email,
-    subject: `Your FynoLabs Discord code: ${code}`,
-    text: `Hi ${first},\n\nYour code to verify the FynoLabs Discord is ${code}. In Discord, type:\n\n/code code:${code}\n\nIt works for ${CODE_MINUTES} minutes. If you didn't ask for this, you can ignore this email.\n\nTeam FynoLabs`,
+  await recordAttempt(db, "mail_email", email, now);
+  // The same branded layout as the site's sign-up code email (1 Dec 2026, Prashant): FynoLabs at the
+  // top, a short heading, the code large, what to type, and the "ignore it" line at the bottom.
+  const body = brandedEmail({
+    siteName: "FynoLabs",
+    heading: "Verify your FynoLabs Discord",
+    paragraphs: [`Hi ${first},`, `Here's your code to join the FynoLabs Discord as an expert. It works for ${CODE_MINUTES} minutes.`, `In Discord, type /code code:${code}`],
+    code,
+    button: { label: "Open the FynoLabs Discord", url: DISCORD_INVITE },
+    footer: "If you didn't ask for this, you can ignore this email. Team FynoLabs",
   });
+  const sent = await sendEmail({ to: email, subject: `${code} is your FynoLabs Discord code`, ...body });
   if (!sent.sent) return "We couldn't send the email just now. Please try again in a few minutes.";
   await log(db, "discord.code_sent", expert.id, `Discord code sent to ${maskEmail(email)} for ${values.discordUsername ?? user.id}`);
   return `We sent a 6-digit code to ${maskEmail(email)}. Type \`/code\` and paste it within ${CODE_MINUTES} minutes. Check Spam if you don't see it.`;

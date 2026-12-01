@@ -47,7 +47,7 @@ const postedAgo = (iso: string) => {
   const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY));
   return d === 0 ? "Posted today" : d === 1 ? "Posted yesterday" : `Posted ${d} days ago`;
 };
-/** "AI data partner (via FynoLabs)" → "For an AI data partner" (the row above already says FynoLabs). */
+/** "AI data partner" → "For an AI data partner" (older labels end in "(via FynoLabs)", dropped here). */
 function forWhom(label: string): string {
   const who = label.replace(/\s*\(via FynoLabs\)\s*$/i, "").trim();
   if (!who || /^fynolabs$/i.test(who)) return "FynoLabs";

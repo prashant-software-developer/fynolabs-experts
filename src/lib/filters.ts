@@ -33,6 +33,8 @@ export type ExpertFilters = {
   due?: string;
   /** How they first reached FynoLabs (source_channel). */
   channel?: string;
+  /** Members of this group (a saved view that is a list of people you add to). */
+  group?: string;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,12 +69,13 @@ export function parseExpertFilters(sp: SearchParams): ExpertFilters {
     stage: isOneOf(PIPELINE_STAGES, one(sp.stage)) ? one(sp.stage) : "",
     due: isOneOf(DUE_FILTERS, one(sp.due)) ? one(sp.due) : "",
     channel: isOneOf(SOURCE_CHANNELS, one(sp.channel)) ? one(sp.channel) : "",
+    group: uuidOr(one(sp.group)),
   };
 }
 
 /** True when any filter (not sort or page) is set. */
 export function hasExpertFilters(f: ExpertFilters): boolean {
-  return Boolean(f.q || f.domain || f.skills.length || f.country || f.status || f.availability || f.consent || f.source || f.tag || f.minYears != null || f.owner || f.outreach || f.job || f.project || f.track || f.stage || f.due || f.channel);
+  return Boolean(f.q || f.domain || f.skills.length || f.country || f.status || f.availability || f.consent || f.source || f.tag || f.minYears != null || f.owner || f.outreach || f.job || f.project || f.track || f.stage || f.due || f.channel || f.group);
 }
 
 export function expertFiltersToParams(f: Partial<ExpertFilters>): URLSearchParams {
@@ -87,7 +90,7 @@ export function expertFiltersToParams(f: Partial<ExpertFilters>): URLSearchParam
   if (f.source) p.set("source", f.source);
   if (f.tag) p.set("tag", f.tag);
   if (f.minYears != null) p.set("minYears", String(f.minYears));
-  for (const k of ["owner", "outreach", "job", "project", "track", "stage", "due", "channel"] as const) if (f[k]) p.set(k, f[k] as string);
+  for (const k of ["owner", "outreach", "job", "project", "track", "stage", "due", "channel", "group"] as const) if (f[k]) p.set(k, f[k] as string);
   if (f.sort) p.set("sort", f.sort);
   if (f.dir) p.set("dir", f.dir);
   if (f.page && f.page > 1) p.set("page", String(f.page));

@@ -46,17 +46,17 @@ export default async function PortalJobsPage({ searchParams }: { searchParams: P
         </select>
         <button className={buttonClass("primary", "md", "h-11 px-6")}>Search</button>
       </form>
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <h2 className="text-[15px] text-foreground">
-          {jobs.length} open {jobs.length === 1 ? "role" : "roles"}
-          {filtered ? " matching" : ""}
-        </h2>
-        {filtered ? (
+      {/* No "3 open roles" line (1 Dec 2026, Prashant): the count shows only for a search, with Clear search. */}
+      {filtered ? (
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <h2 className="text-[15px] text-foreground">
+            {jobs.length} {jobs.length === 1 ? "role matches" : "roles match"}
+          </h2>
           <Link href="/me/jobs" className="text-[13px] text-muted-foreground hover:text-foreground">
             Clear search
           </Link>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {jobs.length ? (
         <div className="space-y-3">
           {jobs.map((j) => {

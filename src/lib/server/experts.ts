@@ -111,6 +111,8 @@ export function expertConditions(f: ExpertFilters, opts: { contact?: boolean; me
   else if (f.owner) conds.push(eq(experts.ownerTeamMemberId, f.owner));
   if (f.outreach) conds.push(eq(experts.outreachStatus, f.outreach));
   if (f.channel) conds.push(eq(experts.sourceChannel, f.channel));
+  // A group's members: linked to the expert, or with the expert's email.
+  if (f.group) conds.push(sql`exists (select 1 from hub.referral_group_members m where m.group_id = ${f.group}::uuid and (m.expert_id = ${experts.id} or lower(m.email) = lower(${experts.email})))`);
   if (f.due) {
     const today = opts.today ?? new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
     if (f.due === "overdue") conds.push(sql`${experts.nextActionDue} < ${today}::date`);

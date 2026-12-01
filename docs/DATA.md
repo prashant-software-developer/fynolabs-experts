@@ -232,4 +232,4 @@ If they later come back and want to work with us, add them again by hand (the ha
 
 ## Backups
 
-Neon keeps point-in-time history for the expert-hub project (see the project's settings for how far back). Before risky changes, make a Neon branch.
+Neon keeps point-in-time history for the expert-hub project. **Checked 1 Dec 2026: the history window is 6 hours** (`history_retention_seconds = 21600`), so a mistake noticed the next day can't be undone from history. The Launch plan allows up to 7 days: raise it in Neon → expert-hub → Settings → Instant restore (costs a little history storage). Before risky changes, make a Neon branch (named `backup-before-<what>-<date>`; several exist from 30 Nov and 1 Dec). For a copy outside Neon, run a weekly `pg_dump` of schema `hub` to the company Drive.

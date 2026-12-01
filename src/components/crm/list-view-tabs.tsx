@@ -25,6 +25,7 @@ export function ListViewTabs({
   placeholder = "View name, e.g. My hot accounts",
   hint = "Saves the current tab, filters, columns and layout as a tab.",
   inset,
+  addMember,
 }: {
   builtIns: ViewTab[];
   views: ViewTab[];
@@ -42,6 +43,8 @@ export function ListViewTabs({
   hint?: string;
   /** Inside a list panel (Experts): padded, no gap under it. Default: under the page header. */
   inset?: boolean;
+  /** Experts: "+ Add member" on an open saved view (it becomes a list of people, kept as a group). */
+  addMember?: { action: Action; members: boolean } | null;
 }) {
   const fields = (
     <>
@@ -88,6 +91,28 @@ export function ListViewTabs({
           </SubmitButton>
         </form>
       </Popover>
+      {active && addMember ? (
+        <Popover className="relative">
+          <summary className="inline-flex h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-primary hover:underline [&::-webkit-details-marker]:hidden">
+            <Plus className="h-3.5 w-3.5" aria-hidden /> Add member
+          </summary>
+          <form action={addMember.action} className="z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-4 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:left-0 sm:w-80">
+            {Object.entries(hidden ?? {}).map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
+            <input type="hidden" name="id" value={active.id} />
+            <p className="text-[13px] text-muted-foreground">
+              {addMember.members
+                ? `Adds an expert to "${active.name}" by their email.`
+                : `Makes "${active.name}" a list of people: everyone it shows now stays in it, and you can add more by email.`}
+            </p>
+            <Input name="email" type="email" placeholder="expert@example.com" maxLength={200} required aria-label="Expert's email" />
+            <SubmitButton size="sm" pendingText="Adding…">
+              Add to view
+            </SubmitButton>
+          </form>
+        </Popover>
+      ) : null}
       {active ? (
         <div className="ml-auto flex items-center gap-2 py-1.5">
           {active.dirty ? <span className="text-[13px] text-muted-foreground">Unsaved changes</span> : null}

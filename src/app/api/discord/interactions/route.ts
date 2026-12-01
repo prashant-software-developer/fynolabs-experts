@@ -20,6 +20,9 @@ export async function POST(req: Request) {
     raw,
   );
   if (!ok) return new Response("Bad request signature", { status: 401 });
+  // A signed request is only good for 5 minutes, so a captured one can't be replayed later.
+  const ts = Number(req.headers.get("x-signature-timestamp"));
+  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return new Response("Stale request", { status: 401 });
 
   let i: Interaction;
   try {
@@ -35,7 +38,8 @@ export async function POST(req: Request) {
     try {
       content = await runCommand(i, { db: await getDb() });
     } catch (e) {
-      console.error("discord interaction failed", e);
+      // The name only: a database error's text can carry the query's values (an email).
+      console.error(`[expert-hub] Discord interaction failed: ${e instanceof Error ? e.name : "error"}`);
       content = "Something went wrong on our side. Please try again in a minute.";
     }
     const appId = i.application_id ?? process.env.DISCORD_APPLICATION_ID;

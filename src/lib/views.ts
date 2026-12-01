@@ -31,7 +31,7 @@ const COLUMN_IDS = EXPERT_COLUMNS.map((c) => c.id) as readonly string[];
 /** Name is always shown; these are on until someone changes the columns (they fit a 1280px screen). */
 export const DEFAULT_COLUMNS: ColumnId[] = ["domain", "skills", "country", "years", "status", "availability", "consent"];
 
-export const FILTER_KEYS = ["q", "domain", "skills", "country", "status", "availability", "consent", "source", "tag", "minYears", "owner", "outreach", "job", "project", "track", "stage", "due", "channel"] as const;
+export const FILTER_KEYS = ["q", "domain", "skills", "country", "status", "availability", "consent", "source", "tag", "minYears", "owner", "outreach", "job", "project", "track", "stage", "due", "channel", "group"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** table; board = one column per expert status; pipelines = one column per pipeline stage (a card per person and job). */

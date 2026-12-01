@@ -53,7 +53,7 @@ export function publicCopyProblems(
   for (const t of texts) {
     const pay = payProblem(t.text);
     if (pay) out.push({ field: t.field, message: `${t.label} mentions ${pay}. Public job material never shows pay or a pay basis; keep rates in the internal rate note.` });
-    if (mentionsPartner(t.text, partnerName)) out.push({ field: t.field, message: `${t.label} names the partner. Use the company label (e.g. "AI data partner (via FynoLabs)") instead.` });
+    if (mentionsPartner(t.text, partnerName)) out.push({ field: t.field, message: `${t.label} names the partner. Use the company label (e.g. "AI data partner") instead.` });
   }
   return out;
 }

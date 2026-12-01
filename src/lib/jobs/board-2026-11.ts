@@ -22,7 +22,7 @@ export const KEEP_INTERNAL = ["Senior Software Engineer, US (code evaluation)"] 
 
 export type NewJob = Omit<JobData, "partnerId" | "requirementId" | "internalRateNote" | "featured" | "visibility"> & { partnerName: string | null };
 
-const LABEL = "AI data partner (via FynoLabs)";
+const LABEL = "AI data partner";
 const HOW = "How it works: apply, a short screening, then agreements and onboarding. When you apply, you agree that we may share your profile with our partner for this role.";
 const CLOSES = "2026-12-31";
 
