@@ -444,68 +444,113 @@
   outline: none !important;
 }
 
-/* PageLoader (src/components/ui/spinner.tsx, 1 Dec 2026): orbiting dots, a bobbing mark, a sliding bar, changing lines. */
-@keyframes loader-orbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes loader-bob {
+/* PageLoader (src/components/ui/spinner.tsx, 1 Dec 2026): as the FynoLabs admin loader, the mark pulses and
+   four status lines take turns (0.9s each, fading in). */
+@keyframes loader-pulse {
   0%,
   100% {
-    transform: translateY(0) scale(1);
+    opacity: 1;
   }
   50% {
-    transform: translateY(-3px) scale(1.06);
+    opacity: 0.45;
   }
 }
-@keyframes loader-bar {
+@keyframes loader-step {
   0% {
-    transform: translateX(-100%);
+    opacity: 0;
+    transform: translateY(3px);
   }
-  100% {
-    transform: translateX(300%);
-  }
-}
-@keyframes loader-lines {
-  0%,
+  6%,
   22% {
+    opacity: 1;
     transform: translateY(0);
   }
   25%,
-  47% {
-    transform: translateY(-1.25rem);
-  }
-  50%,
-  72% {
-    transform: translateY(-2.5rem);
-  }
-  75%,
   100% {
-    transform: translateY(-3.75rem);
+    opacity: 0;
+    transform: translateY(0);
   }
 }
-.loader-orbit {
-  animation: loader-orbit 1.4s linear infinite;
+.loader-pulse {
+  animation: loader-pulse 1.6s ease-in-out infinite;
 }
-.loader-orbit-slow {
-  animation: loader-orbit 2.6s linear infinite reverse;
-}
-.loader-bob {
-  animation: loader-bob 1.4s ease-in-out infinite;
-}
-.loader-bar {
-  animation: loader-bar 1.2s ease-in-out infinite;
-}
-.loader-lines {
-  animation: loader-lines 6s steps(1, end) forwards;
+.loader-step {
+  animation: loader-step 3.6s linear infinite both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .loader-orbit,
-  .loader-orbit-slow,
-  .loader-bob,
-  .loader-bar,
-  .loader-lines {
+  .loader-pulse {
     animation: none;
   }
+  .loader-step {
+    animation: none;
+    opacity: 0;
+  }
+  .loader-step:first-child {
+    opacity: 1;
+  }
+}
+
+/* A pointer on everything clickable (1 Dec 2026, Prashant). Tailwind 4 gives buttons the default arrow;
+   in the base layer, so cursor-* utilities (cursor-grab on board cards) still win. */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="submit"]:not(:disabled),
+  input[type="date"]:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> input[type="radio"]:not(:disabled)) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* NavProgress (src/components/ui/nav-progress.tsx): creeps towards 90% while the next page loads, then fills and fades. */
+@keyframes nav-progress-run {
+  0% {
+    width: 0;
+  }
+  20% {
+    width: 45%;
+  }
+  60% {
+    width: 75%;
+  }
+  100% {
+    width: 90%;
+  }
+}
+@keyframes nav-progress-done {
+  0% {
+    width: 90%;
+    opacity: 1;
+  }
+  60% {
+    width: 100%;
+    opacity: 1;
+  }
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+.nav-progress-run {
+  animation: nav-progress-run 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  box-shadow: 0 0 8px rgb(32 95 243 / 0.5);
+}
+.nav-progress-done {
+  animation: nav-progress-done 0.3s ease-out forwards;
 }

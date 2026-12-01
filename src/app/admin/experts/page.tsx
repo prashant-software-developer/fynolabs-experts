@@ -67,7 +67,9 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
   const views = await listViews(db, user);
   const vId = one(sp.v);
   const active: ViewRow | null = vId ? (views.find((v) => v.id === vId) ?? (await getView(db, user, vId))) : null;
-  if (active && !hasViewParams(sp)) redirect(viewHref(active.id, active.config, { size: one(sp.size) }));
+  // Only when the view has something to apply: a view saved with the default settings has no params,
+  // and redirecting to itself looped for ever (1 Dec 2026: "Saving…" never finished).
+  if (active && !hasViewParams(sp) && paramsFromConfig(active.config).size) redirect(viewHref(active.id, active.config, { size: one(sp.size) }));
 
   // Columns: the URL's, else (outside a saved view) the ones this person picked last time (cookie).
   const remembered = !active && sp.cols === undefined ? (await cookies()).get("hub_cols_experts")?.value : undefined;

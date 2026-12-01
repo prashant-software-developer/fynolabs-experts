@@ -68,7 +68,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const views = await listListViews(db, user, "leads");
   const vId = one(sp.v);
   const active = vId ? (views.find((v) => v.id === vId) ?? (await getListView(db, user, vId, "leads"))) : null;
-  if (active && !hasListViewParams(SPEC, sp)) redirect(listViewHref(SPEC, active.id, active.config, { size: one(sp.size) }));
+  // Only when the view has something to apply (a default-settings view would redirect to itself for ever).
+  if (active && !hasListViewParams(SPEC, sp) && listParamsFromConfig(SPEC, active.config).size) redirect(listViewHref(SPEC, active.id, active.config, { size: one(sp.size) }));
   const config = listConfigFromParams(SPEC, sp, active ? null : (await cookies()).get(columnsCookie("leads"))?.value);
   const columns = config.columns;
   const shownCols = SPEC.columns.filter((c) => columns.includes(c.id));

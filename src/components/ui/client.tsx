@@ -161,11 +161,18 @@ export function Popover({ className, children }: { className?: string; children:
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && ref.current?.open) ref.current.open = false;
     };
+    // A form inside sent: close, so the menu doesn't sit over the page while it loads (the top bar shows progress).
+    const onSubmit = (e: SubmitEvent) => {
+      const el = ref.current;
+      if (el?.open && e.target instanceof Node && el.contains(e.target)) window.setTimeout(() => (el.open = false), 0);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("submit", onSubmit);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("submit", onSubmit);
     };
   }, []);
   return (

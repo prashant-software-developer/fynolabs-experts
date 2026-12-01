@@ -58,7 +58,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const views = await listListViews(db, user, "accounts");
   const vId = one(sp.v);
   const active = vId ? (views.find((v) => v.id === vId) ?? (await getListView(db, user, vId, "accounts"))) : null;
-  if (active && !hasListViewParams(SPEC, sp)) redirect(listViewHref(SPEC, active.id, active.config, { size: one(sp.size) }));
+  // Only when the view has something to apply (a default-settings view would redirect to itself for ever).
+  if (active && !hasListViewParams(SPEC, sp) && listParamsFromConfig(SPEC, active.config).size) redirect(listViewHref(SPEC, active.id, active.config, { size: one(sp.size) }));
   const config = listConfigFromParams(SPEC, sp, active ? null : (await cookies()).get(columnsCookie("accounts"))?.value);
   const columns = config.columns;
 
