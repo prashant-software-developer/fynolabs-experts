@@ -10,6 +10,7 @@ You need access to: **Neon** (to create the project), **Vercel**, the GitHub rep
 - Settings: Singapore, Free plan, Neon Auth off.
 - The Neon project id is `hidden-wind-69338805`, in Prashant's Personal Neon org.
 - It's connected to the project for all environments with the prefix `DATABASE`, so Vercel already has `DATABASE_URL`.
+- **Restricted role (1 Dec 2026):** the live site connects as `hub_app` through `HUB_DATABASE_URL` (Vercel, production and preview, sensitive): read and write on schemas `hub`, `engine_copy` and `fynolabs_copy`, no table changes. The app prefers it over `DATABASE_URL`. Migrations still run as the owner from your PC (`Start Expert Hub.bat`, `.env.local`). Roll back by deleting `HUB_DATABASE_URL` in Vercel and redeploying. A new schema the app reads needs `GRANT USAGE` and table rights for `hub_app`; new tables in the three schemas get them automatically.
 - The local `.env.local` has the direct connection string.
 
 The steps below are for re-creating it from scratch.

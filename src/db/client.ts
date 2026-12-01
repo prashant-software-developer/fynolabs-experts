@@ -32,7 +32,9 @@ export function getDb(): Promise<DB> {
 }
 
 async function createDb(): Promise<DB> {
-  const url = (process.env.DATABASE_URL ?? "").trim();
+  // HUB_DATABASE_URL (Vercel, 1 Dec 2026): the restricted role hub_app (read and write on the app's
+  // schemas, no table changes). DATABASE_URL (the owner) stays for migrations and the launchers.
+  const url = ((process.env.HUB_DATABASE_URL ?? "").trim() || (process.env.DATABASE_URL ?? "").trim());
   if (url) {
     const { neon, neonConfig } = await import("@neondatabase/serverless");
     const { drizzle } = await import("drizzle-orm/neon-http");

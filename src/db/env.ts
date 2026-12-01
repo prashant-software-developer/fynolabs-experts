@@ -11,5 +11,5 @@ export function testDbDir(env: Record<string, string | undefined> = process.env)
 
 /** True when the app has a database to use. */
 export function databaseConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean((env.DATABASE_URL ?? "").trim()) || testDbDir(env) !== null;
+  return Boolean((env.HUB_DATABASE_URL ?? "").trim() || (env.DATABASE_URL ?? "").trim()) || testDbDir(env) !== null;
 }
