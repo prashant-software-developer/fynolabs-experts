@@ -174,16 +174,20 @@ export async function ownDocuments(db: DB, expertId: string) {
   ]);
   const updates = new Map(toSign.filter((d) => d.replaces).map((d) => [d.replaces!.ref, d.ref]));
   const seen = new Set<string>();
+  // The expert sees only the current version of each document (1 Dec 2026, Prashant: "we just need to
+  // show latest version, nothing else"): earlier signatures, and a signature whose document has a new
+  // version waiting under To sign, stay on record for the team but are not listed here.
   const signed: SignedListItem[] = signedRows
     .filter((r) => r.status === "signed")
     .map((r) => {
-      // One line of documents per template (or per project document): the latest signature leads it.
+      // One line per template (or per project document): the latest signature leads it.
       const key = r.projectDocumentId ? `p-${r.projectDocumentId}` : r.templateId;
       const later = key ? seen.has(key) : false;
       if (key) seen.add(key);
       const ref = `d-${r.id}`;
       return { ref, title: r.title, kind: r.kind, signedAt: r.signedAt, ...(r.projectName ? { project: r.projectName } : {}), newVersion: later ? null : (updates.get(ref) ?? null), earlier: later };
-    });
+    })
+    .filter((d) => !d.earlier && !d.newVersion);
   const declined = signedRows
     .filter((r) => r.status === "declined")
     .map((r) => ({ ref: `d-${r.id}`, title: r.title, kind: r.kind, declinedAt: r.declinedAt, project: r.projectName ?? null }));
