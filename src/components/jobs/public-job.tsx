@@ -26,10 +26,12 @@ export function JobMeta({ job }: { job: PublicJob }) {
   );
 }
 
-export function JobPublicView({ job }: { job: PublicJob }) {
+/** The job as the public sees it. `bare`: only the description and the details (the portal's job page has its own header). */
+export function JobPublicView({ job, bare = false }: { job: PublicJob; bare?: boolean }) {
   const html = renderMarkdown(job.description);
   return (
     <article className="space-y-8">
+      {bare ? null : (
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="eyebrow text-primary">{job.companyLabel}</span>
@@ -40,6 +42,7 @@ export function JobPublicView({ job }: { job: PublicJob }) {
         {job.summary ? <p className="max-w-2xl text-[15px] leading-relaxed text-foreground/75">{job.summary}</p> : null}
         <JobMeta job={job} />
       </header>
+      )}
       {html ? (
         <section aria-labelledby="job-about">
           {/* The description's own headings are h3s; this keeps the outline h1 > h2 > h3. */}
