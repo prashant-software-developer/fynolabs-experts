@@ -372,7 +372,8 @@ describe("a changed document is signed again (new versions)", () => {
     expect(todo.find((d) => d.ref === `t-${termsId}`)).toEqual({ ref: `t-${termsId}`, title: "Versioned terms", kind: "agreement", dueOn: null, replaces: { ref: `d-${legacyId}`, signedAt: NOW } });
     expect((await documentsToSign(db, dan)).find((d) => d.ref === `t-${termsId}`)?.replaces?.ref).toBe(`d-${danFirst}`);
     const own = await ownDocuments(db, chitra);
-    expect(own.signed).toEqual([{ ref: `d-${legacyId}`, title: "Versioned terms", kind: "agreement", signedAt: NOW, newVersion: `t-${termsId}`, earlier: false }]);
+    // The expert sees only the current version: the old signature waits off the list, the new text under To sign.
+    expect(own.signed).toEqual([]);
     expect(own.done).toBe(0);
     expect(own.total).toBe(own.toSign.length);
     // The signed copy says a new version waits; the template ref opens the new text to sign.
@@ -394,7 +395,6 @@ describe("a changed document is signed again (new versions)", () => {
     expect((await documentsToSign(db, chitra)).map((d) => d.ref)).not.toContain(`t-${termsId}`);
     expect((await ownDocuments(db, chitra)).signed).toEqual([
       { ref: `d-${res.id}`, title: "Versioned terms", kind: "agreement", signedAt: LATER, newVersion: null, earlier: false },
-      { ref: `d-${legacyId}`, title: "Versioned terms", kind: "agreement", signedAt: NOW, newVersion: null, earlier: true },
     ]);
     expect(await documentForExpert(db, chitra, `t-${termsId}`)).toEqual({ redirect: `d-${res.id}` });
     expect((await docOf(chitra, `d-${legacyId}`)).newVersion).toBeNull();
@@ -529,7 +529,7 @@ describe("project documents (SOWs)", () => {
     // A new project lead is a change to the SOW: Esha signs it again; her first signature stays.
     expect(await saveSow(VALUES.replace("Riya Sharma", "Arjun Mehta"))).toMatchObject({ ok: true });
     expect((await documentsToSign(db, esha)).find((d) => d.ref === `p-${pdId}`)).toMatchObject({ replaces: { ref: `d-${eshaFirst}` } });
-    expect((await ownDocuments(db, esha)).signed.find((d) => d.ref === `d-${eshaFirst}`)).toMatchObject({ newVersion: `p-${pdId}` });
+    expect((await ownDocuments(db, esha)).signed.find((d) => d.ref === `d-${eshaFirst}`)).toBeUndefined();
     ;[t] = await projectDocumentTracker(db, projectId);
     expect(t.people.find((x) => x.name === "Esha Nair")).toMatchObject({ state: "earlier" });
     const ref = ((await documentForExpert(db, esha, `p-${pdId}`)) as { redirect: string }).redirect;
@@ -540,7 +540,6 @@ describe("project documents (SOWs)", () => {
     expect(await signDocument(db, esha, ref, { name: "Esha Nair", fields: { phone: "+91 90000 00001", time_zone: "IST" }, ticked: [0], consent: true }, NOW)).toMatchObject({ ok: true });
     expect((await ownDocuments(db, esha)).signed.filter((d) => d.project).map((d) => [d.ref, d.earlier])).toEqual([
       [ref, false],
-      [`d-${eshaFirst}`, true],
     ]);
     // Changing only the number prefix isn't a new version.
     expect(await saveSow(VALUES.replace("Riya Sharma", "Arjun Mehta").replace("SOW-PDFQA", "SOW-PDF"))).toMatchObject({ ok: true });
