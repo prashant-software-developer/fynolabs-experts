@@ -123,13 +123,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [h, allApps, saved, open, docs] = await Promise.all([homeData(db, ctx.expertId), ownApplications(db, ctx.expertId), savedSlugs(db, ctx.expertId), listPublicJobs(db), ownDocuments(db, ctx.expertId)]);
   // Home's tabs (1 Dec 2026, Prashant): Offers first (accept one by signing its documents, then it moves
   // to Projects), Projects, Applications (with invitations and past ones), Saved roles.
-  // An offer is accepted once its documents are signed: the NDA and at least one of its project's
-  // documents, none left to sign. It shows under Projects ("Starting soon") until the team moves the stage on.
+  // Offers stay under Offers until the work starts (then Projects). An offer is accepted once the team
+  // marks it Signed, or once the NDA and its project's documents are all signed.
   const ndaToSign = docs.toSign.filter((d) => !d.project && d.kind === "nda").length;
   const toSignFor = (projectName: string | null) => (projectName ? docs.toSign.filter((d) => d.project === projectName).length : 0);
-  const accepted = (a: (typeof allApps)[number]) => !ndaToSign && Boolean(a.projectName) && toSignFor(a.projectName) === 0 && docs.signed.some((d) => d.project === a.projectName);
-  const offers = allApps.filter((a) => bucketOf(a) === "offer" && !accepted(a));
-  const started = allApps.filter((a) => bucketOf(a) === "project" || (bucketOf(a) === "offer" && accepted(a)));
+  const accepted = (a: (typeof allApps)[number]) => a.stage === "signed" || (!ndaToSign && Boolean(a.projectName) && toSignFor(a.projectName) === 0 && docs.signed.some((d) => d.project === a.projectName));
+  const offers = allApps.filter((a) => bucketOf(a) === "offer");
+  const started = allApps.filter((a) => bucketOf(a) === "project");
   const applied = allApps.filter((a) => bucketOf(a) === "applied");
   const pastApps = allApps.filter((a) => bucketOf(a) === "past");
   const openBySlug = new Map(open.map((j) => [j.slug, j]));
@@ -185,7 +185,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <PortalCard>
             <ul className="divide-y divide-border">
               {offers.map((o) => {
-                const n = toSignFor(o.projectName) + ndaToSign;
+                const done = accepted(o);
+                const n = done ? 0 : toSignFor(o.projectName) + ndaToSign;
                 return (
                   <li key={o.id}>
                     <Link href={`/me/offers/${o.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none">
@@ -194,10 +195,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{o.title}</span>
-                        <span className="mt-0.5 block text-sm text-muted-foreground">Offer received {fmtDate(o.stageChangedAt)}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{done ? "Accepted · we confirm your start date by email" : `Offer received ${fmtDate(o.stageChangedAt)}`}</span>
                       </span>
-                      <Badge tone={n ? "warning" : "info"} pill>
-                        {n ? `${n} to sign` : "Waiting for documents"}
+                      <Badge tone={done ? "success" : n ? "warning" : "info"} pill>
+                        {done ? "Accepted" : n ? `${n} to sign` : "Waiting for documents"}
                       </Badge>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
@@ -207,7 +208,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </ul>
           </PortalCard>
         ) : (
-          <PortalEmpty title="No offers right now" description="When you're selected for a role, the offer shows here. Accept it by signing its documents, and it moves to Projects." />
+          <PortalEmpty title="No offers right now" description="When you're selected for a role, the offer shows here. Accept it by signing its documents; it moves to Projects when the work starts." />
         )
       ) : null}
 
@@ -219,7 +220,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 {h.current.map((p) => (
                   <ProjectRow key={p.id} p={p} />
                 ))}
-                {/* Accepted offers (documents signed) that have no placement yet: starting soon. */}
+                {/* Roles where the work has started (stage Active) that have no placement record. */}
                 {started.map((a) => (
                   <li key={a.id}>
                     <Link href={`/me/offers/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas">
@@ -228,9 +229,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
-                        <span className="mt-0.5 block text-sm text-muted-foreground">{a.stage === "active" ? `Active since ${fmtDate(a.stageChangedAt)}` : "Accepted · we confirm your start date by email"}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{`Started ${fmtDate(a.stageChangedAt)}`}</span>
                       </span>
-                      <Badge tone={a.stage === "active" ? "success" : "info"}>{a.stage === "active" ? "Active" : "Starting soon"}</Badge>
+                      <Badge tone="success">Active</Badge>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                   </li>

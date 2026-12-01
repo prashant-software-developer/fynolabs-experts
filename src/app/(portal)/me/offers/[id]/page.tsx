@@ -68,22 +68,20 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
   const projectToSign = docs.toSign.filter(mine);
   const projectSigned = docs.signed.filter(mine);
   const projectDeclined = docs.declined.filter(mine);
-  const allSignedEarly = !ndaToSign && projectToSign.length === 0 && projectSigned.length > 0;
-  // Accepted: the stage moved on, or every document for it is signed (Home lists it under Projects then).
-  const isProject = offer.bucket === "project" || allSignedEarly;
-  const allSigned = allSignedEarly;
+  const allSigned = !ndaToSign && projectToSign.length === 0 && projectSigned.length > 0;
+  // A project once the work has started (Active); until then an offer, accepted once it's all signed.
+  const isProject = offer.bucket === "project";
+  const accepted = !isProject && (offer.stage === "signed" || allSigned);
   const back = isProject ? { href: "/me?tab=projects", label: "Projects" } : { href: "/me?tab=offers", label: "Offers" };
 
   const next = isProject
-    ? offer.stage === "active"
-      ? "You're working on this project. Your project lead shares tasks, guidelines and deadlines by email and in the project's channel."
-      : "You've accepted. Our team confirms your start date and the next steps (assessment and bootcamp, where the project has them) by email."
+    ? "You're working on this project. Your project lead shares tasks, guidelines and deadlines by email and in the project's channel."
+    : accepted
+      ? "You've accepted. Our team confirms your start date and the next steps (assessment and bootcamp, where the project has them) by email."
     : projectDeclined.length
       ? "You declined this project's agreement. If that was a mistake, open it under Documents and you can still sign it."
-      : allSigned
-        ? "Everything's signed. Our team moves you into the project and confirms your start date by email."
-        : projectToSign.length || ndaToSign
-          ? "Accept the offer by signing the documents above, in order. Once they're signed, it moves to Projects."
+      : projectToSign.length || ndaToSign
+          ? "Accept the offer by signing the documents above, in order."
           : "Your project documents are on the way. We'll email you as soon as they're ready to sign here.";
 
   return (
@@ -95,9 +93,9 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
       <header className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-light tracking-tight text-foreground">{offer.title}</h1>
         <div className="text-right">
-          <p className="text-[15px] text-foreground">{isProject ? (offer.stage === "active" ? "Active project" : "Project") : "Offer"}</p>
+          <p className="text-[15px] text-foreground">{isProject ? "Active project" : accepted ? "Offer accepted" : "Offer"}</p>
           <p className="text-sm text-muted-foreground">
-            {isProject ? "Accepted" : "Received"} {ago(offer.stageChangedAt)}
+            {isProject ? "Started" : "Received"} {ago(offer.stageChangedAt)}
           </p>
         </div>
       </header>
@@ -124,8 +122,9 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
               cta={d.replaces ? "Sign new version" : "Review and sign"}
             />
           ))}
-          {!projectSigned.length && !projectToSign.length && !isProject ? <Check1 done={false} title="Project documents" line="On the way: we'll email you when they're ready." /> : null}
-          {isProject ? <Check1 done title={offer.stage === "active" ? "Working on the project" : "Offer accepted"} line={offer.bucket === "project" ? `Since ${istDay(offer.stageChangedAt)}` : "We confirm your start date by email"} /> : null}
+          {!projectSigned.length && !projectToSign.length && !isProject && !accepted ? <Check1 done={false} title="Project documents" line="On the way: we'll email you when they're ready." /> : null}
+          {accepted ? <Check1 done title="Offer accepted" line="We confirm your start date by email. It moves to Projects when the work starts." /> : null}
+          {isProject ? <Check1 done title="Working on the project" line={`Since ${istDay(offer.stageChangedAt)}`} /> : null}
         </ol>
         <p className="flex items-start gap-2 pt-1 text-sm text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -192,7 +191,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
           .
         </p>
       </section>
-      {isProject ? null : (
+      {isProject || accepted ? null : (
         <p className="text-xs text-muted-foreground">
           Not for you? Open the project&apos;s agreement and choose <Badge tone="muted">Decline this project</Badge> at the bottom.
         </p>

@@ -214,13 +214,15 @@ export async function ownApplications(db: DB, expertId: string) {
 /**
  * Where an application sits on Home (1 Dec 2026, Prashant: "first offers, if accepted then it goes into
  * project, saved and other applied"): selected or documents sent = an offer (accept it by signing the
- * role's documents); signed or active = a project; ended, rejected or withdrawn = past; the rest = applied.
+ * role's documents) until it starts; active = a project; ended, rejected or withdrawn = past; the rest = applied.
  */
 export type HomeBucket = "offer" | "project" | "applied" | "past";
 export function bucketOf(a: { stage: string; status: string }): HomeBucket {
   if (a.status === "withdrawn" || a.stage === "rejected" || a.stage === "ended") return "past";
-  if (a.stage === "selected" || a.stage === "documents") return "offer";
-  if (a.stage === "signed" || a.stage === "active") return "project";
+  // An offer stays an offer until the work starts (1 Dec 2026, Prashant: "once started it will go on
+  // project"): selected, documents sent and signed (accepted) are offers; active is a project.
+  if (a.stage === "selected" || a.stage === "documents" || a.stage === "signed") return "offer";
+  if (a.stage === "active") return "project";
   return "applied";
 }
 
