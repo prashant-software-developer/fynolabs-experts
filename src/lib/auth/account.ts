@@ -104,7 +104,8 @@ export function accessFor(pathname: string, who: Who, flags: Flags = {}): Access
     const inApp = inAppJobPath(p);
     if (inApp) return { kind: "redirect", to: inApp, keepQuery: true };
   }
-  if (PUBLIC_EXACT.has(p) || p === "/jobs" || PUBLIC_PREFIX.some((x) => p.startsWith(x)) || isApplyEndpoint(p)) return { kind: "next" };
+  // Discord's interactions endpoint: Discord signs every request, and the route checks the signature.
+  if (PUBLIC_EXACT.has(p) || p === "/jobs" || PUBLIC_PREFIX.some((x) => p.startsWith(x)) || isApplyEndpoint(p) || p === "/api/discord/interactions") return { kind: "next" };
   if (p === "/account/password") return signedIn ? { kind: "next" } : { kind: "signin", to: "/signin" };
   if (p === "/me" || p.startsWith("/me/") || p === "/api/me" || p.startsWith("/api/me/")) {
     if (who === "guest") return p.startsWith("/api/") ? { kind: "unauthorized" } : { kind: "signin", to: "/signin" };

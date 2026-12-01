@@ -1719,6 +1719,30 @@ export const payouts = hub.table(
   (t) => [index("payouts_expert_idx").on(t.expertId, t.status), check("payouts_status_check", inList("status", PAYOUT_STATUSES))],
 );
 
+/**
+ * Discord verification (1 Dec 2026): one row per Discord account. /verify <email> stores a short-lived
+ * code (hashed) sent to that email; /code <code> links the account to the expert and gives the Expert role.
+ */
+export const discordLinks = hub.table(
+  "discord_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    discordUserId: text("discord_user_id").notNull(),
+    discordUsername: text("discord_username"),
+    email: text("email").notNull(),
+    expertId: uuid("expert_id").references(() => experts.id, { onDelete: "set null" }),
+    codeHash: text("code_hash"),
+    codeExpiresAt: ts("code_expires_at"),
+    codeAttempts: integer("code_attempts").notNull().default(0),
+    codesSent: integer("codes_sent").notNull().default(0),
+    codesWindowStart: ts("codes_window_start"),
+    verifiedAt: ts("verified_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("discord_links_discord_user_id_key").on(t.discordUserId), index("discord_links_expert_id_idx").on(t.expertId)],
+);
+
 export type Expert = typeof experts.$inferSelect;
 export type NewExpert = typeof experts.$inferInsert;
 export type Partner = typeof partners.$inferSelect;
