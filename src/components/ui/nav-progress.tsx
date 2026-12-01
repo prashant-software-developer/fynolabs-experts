@@ -44,6 +44,8 @@ function Bar() {
       if (!a || !a.href || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin) return;
+      // Exports and files (CSV, CV downloads) don't change the page: no bar, or it would hang.
+      if (url.pathname.startsWith("/api/") || /\.[a-z0-9]{2,5}$/i.test(url.pathname) || url.searchParams.has("export")) return;
       if (url.pathname === location.pathname && url.search === location.search) return; // same page (or just a #hash)
       start();
     };

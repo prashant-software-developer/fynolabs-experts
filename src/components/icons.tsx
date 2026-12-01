@@ -81,6 +81,7 @@ export {
   Shield,
   ShieldCheck,
   Shuffle,
+  Sparkle,
   SlidersHorizontal,
   Star,
   Note as StickyNote,

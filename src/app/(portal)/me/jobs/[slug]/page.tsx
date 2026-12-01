@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Briefcase, Check, ChevronDown, Info, MapPin, Pencil, Wand2 } from "@/components/icons";
+import { ArrowLeft, ArrowUpRight, Briefcase, Check, Info, MapPin, Pencil, Sparkle } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { getAccount } from "@/lib/auth/session";
@@ -45,6 +45,13 @@ const postedAgo = (iso: string) => {
   const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY));
   return d === 0 ? "Posted today" : d === 1 ? "Posted yesterday" : `Posted ${d} days ago`;
 };
+/** "AI data partner (via FynoLabs)" → "For an AI data partner" (the row above already says FynoLabs). */
+function forWhom(label: string): string {
+  const who = label.replace(/\s*\(via FynoLabs\)\s*$/i, "").trim();
+  if (!who || /^fynolabs$/i.test(who)) return "FynoLabs";
+  if (/^(a|an|the)\s/i.test(who)) return `For ${who}`;
+  return `For ${/^[aeiou]/i.test(who) ? "an" : "a"} ${who}`;
+}
 const isNew = (iso: string) => Date.now() - new Date(iso).getTime() < NEW_DAYS * DAY;
 
 /** Why the form isn't there: the role closed, or applications are paused. */
@@ -79,8 +86,8 @@ function JobHead({ job }: { job: PublicJob }) {
         </li>
         {isNew(job.postedAt) ? (
           <li className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground">
-              <Wand2 className="h-3 w-3" aria-hidden />
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary">
+              <Sparkle className="h-3 w-3" weight="fill" aria-hidden />
             </span>
             New role
           </li>
@@ -271,17 +278,19 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
             </span>
             <div className="min-w-0">
               <p className="text-[15px] text-foreground">Posted by FynoLabs</p>
-              <p className="truncate text-sm text-muted-foreground">{pub.companyLabel}</p>
+              <p className="truncate text-sm text-muted-foreground">{forWhom(pub.companyLabel)}</p>
             </div>
           </div>
 
-          <details open className="group space-y-6 border-b border-border pb-8">
-            <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-              <h2 className="text-2xl font-light text-foreground">Application</h2>
+          {/* Not collapsible (1 Dec 2026): a closed section hid the form that "Apply now" points at. */}
+          <section className="space-y-6 border-b border-border pb-10" aria-labelledby="application">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 id="application" className="text-2xl font-light text-foreground">
+                Application
+              </h2>
               {chip}
-              <ChevronDown className="ml-auto h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
-            </summary>
-            <div className="mt-6 space-y-8">
+            </div>
+            <div className="space-y-8">
               <Steps steps={steps} />
               {open ? (
                 app ? (
@@ -307,7 +316,7 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
                 <NotTaking state={state} />
               )}
             </div>
-          </details>
+          </section>
 
           <section className="space-y-4" aria-labelledby="about-role">
             <h2 id="about-role" className="text-2xl font-light text-foreground">
@@ -335,9 +344,7 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
                       <p className="text-sm text-muted-foreground">{[o.domains[0], o.employmentLabel].filter(Boolean).join(" · ")}</p>
                       <p className="mt-auto inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
                         {isNew(o.postedAt) ? (
-                          <span className="grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
-                            <Wand2 className="h-2.5 w-2.5" aria-hidden />
-                          </span>
+                          <Sparkle className="h-3.5 w-3.5 text-primary" weight="fill" aria-hidden />
                         ) : null}
                         {postedAgo(o.postedAt)}
                       </p>

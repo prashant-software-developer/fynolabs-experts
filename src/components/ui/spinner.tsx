@@ -18,11 +18,22 @@ export function Spinner({ className, label }: { className?: string; label?: stri
   );
 }
 
-/** Centred in the space a page would fill: the pulsing mark and the status line, like the FynoLabs admin. */
-export function PageLoader({ label = "Loading", subject = "data", className }: { label?: string; subject?: string; className?: string }) {
+/** Where the loader sits: in the middle of the area beside the admin sidebar or the portal rail, or of the window. */
+const FRAMES = {
+  admin: "fixed inset-x-0 bottom-0 top-14 lg:left-60",
+  portal: "fixed inset-x-0 bottom-0 top-14 lg:top-0 lg:left-[96px]",
+  window: "fixed inset-0",
+} as const;
+
+/**
+ * The full-page loader, like the FynoLabs admin: the pulsing mark and the status line, in the exact centre
+ * of the page area (fixed, so the page's padding and scroll can't push it off centre; no background, so
+ * the sidebar and top bar stay as they are). `inline`: inside a panel instead.
+ */
+export function PageLoader({ label = "Loading", subject = "data", frame = "window", className }: { label?: string; subject?: string; frame?: keyof typeof FRAMES | "inline"; className?: string }) {
   const steps = [`Okay, fetching ${subject}…`, "Okay, checking access…", `Okay, preparing ${subject}…`, `Okay, ${subject} active.`];
   return (
-    <div role="status" aria-label={label} className={cn("flex w-full flex-col items-center justify-center gap-5 py-16 text-center", className?.includes("min-h-") ? null : "min-h-[calc(100dvh-12rem)]", className)}>
+    <div role="status" aria-label={label} className={cn("pointer-events-none flex flex-col items-center justify-center gap-5 text-center", frame === "inline" ? "min-h-[320px] w-full py-16" : FRAMES[frame], className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/fynolabs-mark.svg" alt="" width={40} height={40} className="loader-pulse h-10 w-10" aria-hidden />
       <p className="relative h-5 w-64 text-sm text-muted-foreground" aria-hidden>
