@@ -23,7 +23,7 @@ const LINES = ["Warming up", "Lining up the experts", "Checking the paperwork", 
 export function PageLoader({ label = "Loading", lines = LINES, className }: { label?: string; lines?: string[]; className?: string }) {
   const steps = lines.slice(0, 4);
   return (
-    <div role="status" aria-label={label} className={cn("flex min-h-[calc(100dvh-12rem)] w-full flex-col items-center justify-center gap-5 text-muted-foreground", className)}>
+    <div role="status" aria-label={label} className={cn("flex w-full flex-col items-center justify-center gap-5 text-muted-foreground", className?.includes("min-h-") ? null : "min-h-[calc(100dvh-12rem)]", className)}>
       <div className="relative grid h-20 w-20 place-items-center" aria-hidden>
         <span className="absolute inset-0 rounded-full border border-primary/15" />
         <span className="loader-orbit absolute inset-0">

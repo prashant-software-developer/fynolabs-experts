@@ -244,25 +244,23 @@ function ModuleItem({ m, on, page, open, onToggle, onNavigate }: { m: Module; on
         <span className="flex-1">{m.label}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
       </button>
-      {open ? (
-        <ul id={id} className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-sidebar-border pl-2.5">
-          {m.links.map((l) => {
-            const here = page === l.href;
-            return (
-              <li key={l.href}>
-                <Link
-                  href={l.href}
-                  onClick={onNavigate}
-                  aria-current={here ? "page" : undefined}
-                  className={cn("flex h-8 items-center rounded-md px-3 text-[13px] transition-colors", here ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}
-                >
-                  {l.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <ul id={id} hidden={!open} className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-sidebar-border pl-2.5">
+        {m.links.map((l) => {
+          const here = page === l.href;
+          return (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                onClick={onNavigate}
+                aria-current={here ? "page" : undefined}
+                className={cn("flex h-8 items-center rounded-md px-3 text-[13px] transition-colors", here ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}
+              >
+                {l.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }
@@ -353,8 +351,13 @@ export function CurrentSection({ access }: { access: NavAccess }) {
   if (!hit) return null;
   return (
     <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-      <span className="hidden sm:inline">{hit.group}</span>
-      <span className="hidden text-border sm:inline">/</span>
+      {/* "Calendar / Calendar" reads twice: a one-page module shows just its name. */}
+      {hit.group !== hit.link.label ? (
+        <>
+          <span className="hidden sm:inline">{hit.group}</span>
+          <span className="hidden text-border sm:inline">/</span>
+        </>
+      ) : null}
       <span className="truncate text-foreground">{hit.link.label}</span>
     </span>
   );
