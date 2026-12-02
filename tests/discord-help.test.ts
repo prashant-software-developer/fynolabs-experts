@@ -41,7 +41,7 @@ describe("/help", () => {
     const reply = await submitHelp(form("No SME Careers login yet", "I signed all three documents yesterday but no email arrived."), { env: ENV, api });
     expect(reply).toContain("https://discord.com/channels/g1/th1");
     const thread = calls.find((c) => c.path === "/channels/help1/threads")!;
-    expect(thread.body).toMatchObject({ name: "❓ No SME Careers login yet", type: 11 });
+    expect(thread.body).toMatchObject({ name: "No SME Careers login yet", type: 11 });
     const msg = calls.find((c) => c.path === "/channels/th1/messages")!;
     expect(msg.body.content).toContain("<@&r9>");
     expect(msg.body.content).toContain("<@u1>");
@@ -50,7 +50,7 @@ describe("/help", () => {
   });
 
   it("keeps mentions out of the thread name and stops on short input or Discord errors", async () => {
-    expect(threadName("Help @everyone <@123>\nnow")).toBe("❓ Help everyone now");
+    expect(threadName("Help @everyone <@123>\nnow")).toBe("Help everyone now");
     expect(threadName("x".repeat(200)).length).toBe(100);
     const { api } = fakeApi();
     expect(await submitHelp(form("hi", "short"), { env: ENV, api })).toContain("try `/help` again");

@@ -3,6 +3,8 @@
 // Prashant runs "Discord - post updates.bat" (the sandbox can't reach discord.com). Sent files move to
 // sent\, and every result is written to Company\Discord bot\discord_post.log.
 // File format: { "channel": "<id or name, e.g. help>", "content": "...", "pin": true }
+//   Or, to edit one of the bot's earlier messages in that channel: { "channel": "...", "edit": [["old text", "new text"], ...] }
+//   (finds the bot's latest message there containing the first old text and replaces each pair).
 //   In content, {@Core Team} / {@P101} become role mentions and {#help} a channel link (looked up by name).
 //   Only the roles written that way are pinged; @everyone and @here never are.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, appendFileSync } from "node:fs";
@@ -60,10 +62,28 @@ async function main() {
   const channelId = (ref: string) => (/^\d{15,}$/.test(ref) ? ref : channels.find((c) => c.type === 0 && norm(c.name).endsWith(norm(ref)))?.id);
 
   for (const f of files) {
-    const post = JSON.parse(readFileSync(join(OUT, f), "utf8")) as { channel: string; content: string; pin?: boolean };
+    const post = JSON.parse(readFileSync(join(OUT, f), "utf8")) as { channel: string; content: string; pin?: boolean; edit?: [string, string][] };
     const ch = channelId(post.channel);
     if (!ch) {
       log(`SKIP ${f}: no channel "${post.channel}"`);
+      continue;
+    }
+    if (post.edit?.length) {
+      const me = (await api("GET", "/users/@me")).data as { id: string };
+      const recent = ((await api("GET", `/channels/${ch}/messages?limit=50`)).data ?? []) as { id: string; content: string; author: { id: string } }[];
+      const msg = recent.find((m) => m.author.id === me.id && m.content.includes(post.edit![0][0]));
+      if (!msg) {
+        log(`SKIP ${f}: no bot message with "${post.edit[0][0]}"`);
+        continue;
+      }
+      const content = post.edit.reduce((t, [a, b]) => t.split(a).join(b), msg.content);
+      const res = await api("PATCH", `/channels/${ch}/messages/${msg.id}`, { content, allowed_mentions: { parse: [] } });
+      if (!res.ok) {
+        log(`FAIL ${f}: Discord answered ${res.status} ${JSON.stringify(res.data)}`);
+        continue;
+      }
+      renameSync(join(OUT, f), join(SENT, f));
+      log(`EDITED ${f} → #${channels.find((c) => c.id === ch)?.name ?? ch}`);
       continue;
     }
     const pinged: string[] = [];

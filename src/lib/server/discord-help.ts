@@ -45,7 +45,7 @@ const field = (i: Interaction, id: string): string => {
 /** Cleans a thread name: one line, no mentions or markdown links, within Discord's 100 characters. */
 export function threadName(title: string): string {
   const clean = title.replace(/[\r\n]+/g, " ").replace(/@(everyone|here)/gi, "$1").replace(/<[@#&!]+\d+>/g, "").replace(/\s+/g, " ").trim();
-  return `❓ ${clean}`.slice(0, 100);
+  return clean.slice(0, 100);
 }
 
 export type HelpApi = (method: string, path: string, body?: unknown) => Promise<{ ok: boolean; status: number; json: () => Promise<any> }>;
