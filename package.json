@@ -24,7 +24,8 @@
     "copy:engine": "tsx scripts/copy-from-engine.ts",
     "sync:fynolabs": "tsx scripts/sync-fynolabs.ts",
     "token:new": "tsx scripts/token-new.ts",
-    "discord:commands": "tsx scripts/discord-commands.ts"
+    "discord:commands": "tsx scripts/discord-commands.ts",
+    "discord:post": "tsx scripts/discord-post.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.17",

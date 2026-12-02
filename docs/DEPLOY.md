@@ -235,3 +235,9 @@ Neon keeps point-in-time history for the project (see the project's settings for
 ## Removing the app completely
 
 Everything is in three schemas: `hub` (the app), `engine_copy` (the replica of Engine) and `fynolabs_copy` (the copy of the FynoLabs admin). As the database owner: `DROP SCHEMA fynolabs_copy CASCADE; DROP SCHEMA engine_copy CASCADE; DROP SCHEMA hub CASCADE;` (or delete the Neon project). Take a branch or backup first. Engine and FynoLabs themselves are never touched. Also remove the `HUB_SYNC_TOKEN` and `HUB_DATABASE_URL` secrets in Lovable.
+
+## Discord help desk and bot posts (2 Dec 2026)
+- `/help` opens a form (title + details); the bot opens a thread in #help named after the title, posts the details and tags the member and @Core Team (`src/lib/server/discord-help.ts`). Needs the same Vercel settings as /verify; #help and Core Team are found by default ID / by name.
+- After deploying, run `Discord - register verify commands.bat` once so Discord shows /help.
+- Then lock #help so only threads take messages: Expert role → Send Messages ✗, Create Public/Private Threads ✗, Send Messages in Threads ✓.
+- Bot posts: JSON files in `FynoLabs/Company/Discord bot/outbox` → `Discord - post updates.bat` (`scripts/discord-post.ts`); sent files move to `sent/`, log in `discord_post.log`.

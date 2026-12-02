@@ -1,4 +1,4 @@
-// Registers the /verify and /code commands in the FynoLabs Discord server (run once, and again only if
+// Registers the /verify, /code and /help commands in the FynoLabs Discord server (run once, and again only if
 // the commands change). Reads DISCORD_BOT_TOKEN, DISCORD_APPLICATION_ID and DISCORD_GUILD_ID from
 // .env.local, or from the FynoLabs folder's .env (where the bot token already lives).
 import { existsSync } from "node:fs";

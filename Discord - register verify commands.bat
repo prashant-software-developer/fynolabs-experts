@@ -1,8 +1,8 @@
 @echo off
-title Expert Hub: register the Discord /verify and /code commands
+title Expert Hub: register the Discord /verify, /code and /help commands
 cd /d "%~dp0"
 echo.
-echo  Adds the /verify and /code commands to the FynoLabs Discord server.
+echo  Adds the /verify, /code and /help commands to the FynoLabs Discord server.
 echo  Needs DISCORD_BOT_TOKEN and DISCORD_APPLICATION_ID (in .env.local, or the token in FynoLabs\.env).
 echo.
 where node >nul 2>nul

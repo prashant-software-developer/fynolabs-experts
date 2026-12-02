@@ -5,6 +5,7 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { runCommand, verifyDiscordSignature, type Interaction } from "@/lib/server/discord";
+import { canAskForHelp, helpModal, HELP_MODAL_ID, submitHelp } from "@/lib/server/discord-help";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,12 +32,18 @@ export async function POST(req: Request) {
     return new Response("Bad JSON", { status: 400 });
   }
   if (i.type === 1) return Response.json({ type: 1 }); // PING
-  if (i.type !== 2) return Response.json({ type: 4, data: { content: "Not supported.", flags: EPHEMERAL } });
+  // /help opens its form at once (a form can't be deferred); only verified members can ask.
+  if (i.type === 2 && i.data?.name === "help") {
+    if (!canAskForHelp(i)) return Response.json({ type: 4, data: { content: "Please verify first: type `/verify` in #verify with your experts.fynolabs.si email, then try `/help` again.", flags: EPHEMERAL } });
+    return Response.json(helpModal());
+  }
+  const isHelpForm = i.type === 5 && i.data?.custom_id === HELP_MODAL_ID;
+  if (i.type !== 2 && !isHelpForm) return Response.json({ type: 4, data: { content: "Not supported.", flags: EPHEMERAL } });
 
   after(async () => {
     let content: string;
     try {
-      content = await runCommand(i, { db: await getDb() });
+      content = isHelpForm ? await submitHelp(i) : await runCommand(i, { db: await getDb() });
     } catch (e) {
       // The name only: a database error's text can carry the query's values (an email).
       console.error(`[expert-hub] Discord interaction failed: ${e instanceof Error ? e.name : "error"}`);

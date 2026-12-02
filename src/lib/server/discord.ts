@@ -49,9 +49,16 @@ export type Interaction = {
   token?: string;
   application_id?: string;
   guild_id?: string;
-  member?: { user?: { id: string; username?: string; global_name?: string | null } };
+  channel_id?: string;
+  member?: { user?: { id: string; username?: string; global_name?: string | null }; roles?: string[] };
   user?: { id: string; username?: string; global_name?: string | null };
-  data?: { name?: string; options?: { name: string; value?: unknown }[] };
+  data?: {
+    name?: string;
+    options?: { name: string; value?: unknown }[];
+    /** Form (modal) submissions: which form, and its fields. */
+    custom_id?: string;
+    components?: { components?: { custom_id?: string; value?: unknown }[] }[];
+  };
 };
 
 export type Deps = {
@@ -216,5 +223,10 @@ export const COMMANDS = [
     description: "Enter the 6-digit code we emailed you",
     type: 1,
     options: [{ type: 3, name: "code", description: "The 6-digit code", required: true, min_length: 6, max_length: 6 }],
+  },
+  {
+    name: "help",
+    description: "Ask the FynoLabs team a question (opens a thread in #help)",
+    type: 1,
   },
 ];
