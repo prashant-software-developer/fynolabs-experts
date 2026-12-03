@@ -1,8 +1,8 @@
 @echo off
-title Expert Hub: post the FynoLabs bot's Discord updates
+title Expert Hub: Discord project roles and bot updates
 cd /d "%~dp0"
 echo.
-echo  Posts every message waiting in FynoLabs\Company\Discord bot\outbox as the FynoLabs bot.
+echo  Gives project roles (P101...) to everyone due, then posts every message waiting in FynoLabs\Company\Discord bot\outbox as the FynoLabs bot.
 echo  Needs DISCORD_BOT_TOKEN (FynoLabs\.env). Results: Company\Discord bot\discord_post.log
 echo.
 where node >nul 2>nul
@@ -15,6 +15,7 @@ if not exist node_modules\.bin\tsx.cmd (
   echo Installing packages ^(first run^). This takes a few minutes...
   call npm ci
 )
+call npm run -s discord:roles
 call npm run -s discord:post
 echo.
 if not "%ERRORLEVEL%"=="0" (
