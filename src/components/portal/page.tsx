@@ -8,7 +8,7 @@ import { TabScroller } from "./tab-scroller";
 /** The page title (and an action on the right, e.g. a button). */
 export function PortalHeader({ title, subtitle, action, aside }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; aside?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-10">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-8">
       <div className="min-w-0 space-y-2">
         <h1 className="flex flex-wrap items-center gap-3 text-title text-foreground">{title}</h1>
         {subtitle ? <p className="max-w-2xl text-sm text-muted-foreground">{subtitle}</p> : null}

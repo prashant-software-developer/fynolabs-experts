@@ -54,7 +54,7 @@ export default async function MeLayout({ children }: { children: React.ReactNode
   }
   const frame = await portalFrame(await getDb(), ctx.expertId);
   return (
-    <PortalShell name={frame.name || ctx.account.email} email={ctx.account.email} avatarUrl={frame.avatarUrl} attention={frame.attention}>
+    <PortalShell name={frame.name || ctx.account.email} email={ctx.account.email} avatarUrl={frame.avatarUrl} attention={frame.attention} homeUrgent={frame.homeUrgent} notifications={frame.notifications}>
       {children}
     </PortalShell>
   );

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { CircleHelp, FileSignature, GraduationCap, House, KeyRound, LogOut, Menu, Search, UserRound, Wallet, X, type LucideIcon } from "@/components/icons";
 import { signOutNow } from "@/app/(auth)/actions";
 import { cn } from "@/components/ui/cn";
+import type { PortalNotifications } from "@/lib/server/portal-notifications";
+import { NotificationBell } from "./notifications";
 
 export type PortalSection = "home" | "jobs" | "learn" | "payments" | "documents" | "profile";
 export type PortalAttention = Partial<Record<PortalSection, number>>;
@@ -26,17 +28,17 @@ export function sectionFor(path: string): PortalSection {
   return hit?.key ?? "home";
 }
 
-function Dot({ n }: { n?: number }) {
+function Dot({ n, urgent }: { n?: number; urgent?: boolean }) {
   if (!n) return null;
   return (
-    <span className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground tabular" aria-hidden>
+    <span className={cn("absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none tabular", urgent ? "bg-danger text-white" : "bg-primary text-primary-foreground")} aria-hidden>
       {n > 9 ? "9+" : n}
     </span>
   );
 }
 
 /** The rail: one tile per section (icon above a short label). */
-export function PortalRail({ attention }: { attention?: PortalAttention }) {
+export function PortalRail({ attention, homeUrgent }: { attention?: PortalAttention; homeUrgent?: boolean }) {
   const active = sectionFor(usePathname());
   return (
     <nav className="mt-8 flex flex-col items-center gap-1.5" aria-label="Your portal">
@@ -48,7 +50,7 @@ export function PortalRail({ attention }: { attention?: PortalAttention }) {
             key={n.key}
             href={n.href}
             aria-current={on ? "page" : undefined}
-            aria-label={count ? `${n.label} (${count} to do)` : undefined}
+            aria-label={count ? `${n.label} (${count} ${n.key === "home" ? "important tasks" : "to do"})` : undefined}
             className={cn(
               "flex w-[72px] flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-[11px] leading-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               on ? "bg-primary/[0.08] text-primary" : "text-foreground/65 hover:bg-foreground/[0.04] hover:text-foreground",
@@ -56,7 +58,7 @@ export function PortalRail({ attention }: { attention?: PortalAttention }) {
           >
             <span className="relative">
               <n.icon className="h-5 w-5" weight={on ? "fill" : "regular"} aria-hidden />
-              <Dot n={count} />
+              <Dot n={count} urgent={n.key === "home" && homeUrgent} />
             </span>
             {n.label}
           </Link>
@@ -153,7 +155,7 @@ export function PortalAccountMenu({ name, email, avatarUrl }: { name: string; em
 }
 
 /** Phones and tablets: a top bar with the mark, the current section and a menu with everything. */
-export function PortalMobileBar({ name, email, avatarUrl, attention }: { name: string; email: string; avatarUrl?: string | null; attention?: PortalAttention }) {
+export function PortalMobileBar({ name, email, avatarUrl, attention, homeUrgent, notifications }: { name: string; email: string; avatarUrl?: string | null; attention?: PortalAttention; homeUrgent?: boolean; notifications?: PortalNotifications }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const current = PORTAL_NAV.find((n) => n.key === sectionFor(path));
@@ -167,15 +169,16 @@ export function PortalMobileBar({ name, email, avatarUrl, attention }: { name: s
           <img src="/brand/fynolabs-mark.svg" alt="" width={24} height={24} className="h-6 w-6" />
         </Link>
         <span className="text-sm text-foreground">{current?.label ?? "Home"}</span>
+        <div className="ml-auto">{notifications ? <NotificationBell items={notifications.items} unread={notifications.unread} variant="bar" /> : null}</div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
-          className="relative ml-auto grid h-9 w-9 place-items-center rounded-md text-foreground/80 hover:bg-foreground/[0.04]"
+          className="relative grid h-9 w-9 place-items-center rounded-md text-foreground/80 hover:bg-foreground/[0.04]"
         >
           {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
-          {!open && todo ? <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden /> : null}
+          {!open && todo ? <span className={cn("absolute top-1.5 right-1.5 h-2 w-2 rounded-full", homeUrgent ? "bg-danger" : "bg-primary")} aria-hidden /> : null}
         </button>
       </div>
       {open ? (
@@ -192,7 +195,7 @@ export function PortalMobileBar({ name, email, avatarUrl, attention }: { name: s
                 >
                   <span className="relative">
                     <n.icon className="h-5 w-5" weight={on ? "fill" : "regular"} aria-hidden />
-                    <Dot n={attention?.[n.key]} />
+                    <Dot n={attention?.[n.key]} urgent={n.key === "home" && homeUrgent} />
                   </span>
                   {n.label}
                 </Link>
