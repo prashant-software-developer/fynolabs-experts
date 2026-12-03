@@ -5,6 +5,9 @@
 // File format: { "channel": "<id or name, e.g. help>", "content": "...", "pin": true }
 //   Or, to edit one of the bot's earlier messages in that channel: { "channel": "...", "edit": [["old text", "new text"], ...] }
 //   (finds the bot's latest message there containing the first old text and replaces each pair).
+//   Platform threads (3 Dec 2026, #referrals): add "thread": "Mercor" to post inside that thread of the
+//   channel (created if missing); "also_channel": true posts the same message in the channel too.
+//   {>Mercor} in content becomes a link to that thread.
 //   In content, {@Core Team} / {@P101} become role mentions and {#help} a channel link (looked up by name).
 //   Only the roles written that way are pinged; @everyone and @here never are.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, appendFileSync } from "node:fs";
@@ -62,7 +65,7 @@ async function main() {
   const channelId = (ref: string) => (/^\d{15,}$/.test(ref) ? ref : channels.find((c) => c.type === 0 && norm(c.name).endsWith(norm(ref)))?.id);
 
   for (const f of files) {
-    const post = JSON.parse(readFileSync(join(OUT, f), "utf8")) as { channel: string; content: string; pin?: boolean; edit?: [string, string][] };
+    const post = JSON.parse(readFileSync(join(OUT, f), "utf8")) as { channel: string; content: string; pin?: boolean; edit?: [string, string][]; thread?: string; also_channel?: boolean };
     const ch = channelId(post.channel);
     if (!ch) {
       log(`SKIP ${f}: no channel "${post.channel}"`);
@@ -86,6 +89,14 @@ async function main() {
       log(`EDITED ${f} → #${channels.find((c) => c.id === ch)?.name ?? ch}`);
       continue;
     }
+    const threadId = async (name: string, create: boolean): Promise<string | undefined> => {
+      const active = ((await api("GET", `/guilds/${guild}/threads/active`)).data?.threads ?? []) as { id: string; name: string; parent_id: string }[];
+      const archived = ((await api("GET", `/channels/${ch}/threads/archived/public?limit=100`)).data?.threads ?? []) as { id: string; name: string; parent_id: string }[];
+      const hit = [...active, ...archived].find((t) => t.parent_id === ch && t.name.toLowerCase() === name.toLowerCase());
+      if (hit || !create) return hit?.id;
+      const made = await api("POST", `/channels/${ch}/threads`, { name, type: 11, auto_archive_duration: 10080 });
+      return made.ok ? made.data.id : undefined;
+    };
     const pinged: string[] = [];
     let content = post.content.replace(/\{@([^}]+)\}/g, (_, name: string) => {
       const id = roleId(name);
@@ -97,6 +108,27 @@ async function main() {
       const id = channelId(name);
       return id ? `<#${id}>` : `#${name}`;
     });
+    for (const m of [...content.matchAll(/\{>([^}]+)\}/g)]) {
+      const id = await threadId(m[1], false);
+      content = content.replace(m[0], id ? `<#${id}>` : m[1]);
+    }
+    if (post.thread) {
+      const tid = await threadId(post.thread, true);
+      if (!tid) {
+        log(`FAIL ${f}: couldn't open thread "${post.thread}"`);
+        continue;
+      }
+      const inThread = await api("POST", `/channels/${tid}/messages`, { content, allowed_mentions: { parse: [], roles: pinged } });
+      if (!inThread.ok) {
+        log(`FAIL ${f}: Discord answered ${inThread.status} in thread ${post.thread}`);
+        continue;
+      }
+      if (post.pin) await api("PUT", `/channels/${tid}/pins/${inThread.data.id}`);
+      if (post.also_channel) await api("POST", `/channels/${ch}/messages`, { content: `**${post.thread}** (thread: <#${tid}>)\n${content}`, allowed_mentions: { parse: [], roles: pinged } });
+      renameSync(join(OUT, f), join(SENT, f));
+      log(`SENT ${f} → thread ${post.thread}${post.also_channel ? " + channel" : ""}`);
+      continue;
+    }
     const res = await api("POST", `/channels/${ch}/messages`, { content, allowed_mentions: { parse: [], roles: pinged } });
     if (!res.ok) {
       log(`FAIL ${f}: Discord answered ${res.status} ${JSON.stringify(res.data)}`);
