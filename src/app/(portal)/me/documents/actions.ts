@@ -4,8 +4,10 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { ownExpertId } from "@/lib/auth/expert";
+import { discordRoleApi, grantProjectRoles } from "@/lib/server/discord-project-roles";
 import { clientIp, declineDocument, parseRef, reopenDocument, signDocument, uploadSignedCopy } from "@/lib/server/portal-documents";
 
 export type SignState = { message?: string; errors?: Record<string, string> };
@@ -22,6 +24,14 @@ async function me(next: string): Promise<string> {
 async function requestMeta(): Promise<{ ip: string | null; userAgent: string | null }> {
   const h = await headers();
   return { ip: clientIp(h), userAgent: h.get("user-agent") };
+}
+
+/** After a signature: their project's Discord role, if this signature put them in a project (after the response, never blocking). */
+function giveProjectRoles(expertId: string) {
+  after(async () => {
+    const r = await grantProjectRoles(await getDb(), discordRoleApi(), expertId);
+    if (r.failed.length) console.error(`[expert-hub] Discord project role not given (${r.failed.length})`);
+  });
 }
 
 const refFrom = (fd: FormData) => {
@@ -43,6 +53,7 @@ export async function signDocumentAction(_prev: SignState, fd: FormData): Promis
   }
   const res = await signDocument(await getDb(), id, ref, { name: String(fd.get("signedName") ?? ""), fields, ticked, consent: fd.get("consent") === "yes", ...(await requestMeta()) });
   if (!res.ok) return { message: res.message, errors: res.errors };
+  giveProjectRoles(id);
   revalidatePath("/me", "layout");
   redirect(`/me/documents/${res.ref}?signed=1`);
 }
@@ -55,6 +66,7 @@ export async function uploadSignedCopyAction(fd: FormData) {
   const upload = file instanceof File && file.size > 0 ? { filename: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) } : null;
   const res = await uploadSignedCopy(await getDb(), id, ref, { name: String(fd.get("signedName") ?? ""), file: upload, ...(await requestMeta()) });
   if (!res.ok) redirect(withMsg(`/me/documents/${ref}`, "error", res.reason));
+  giveProjectRoles(id);
   revalidatePath("/me", "layout");
   redirect(`/me/documents/${res.ref}?signed=1`);
 }

@@ -16,6 +16,7 @@ import { normalizeEmail } from "@/lib/normalize";
 import { maskEmail } from "@/lib/auth/permissions";
 import { brandedEmail, sendEmail } from "@/lib/server/email";
 import { overLimit, recordAttempt } from "@/lib/server/rate-limit";
+import { discordRoleApi, grantProjectRoles, type RoleApi } from "@/lib/server/discord-project-roles";
 
 export const CODE_MINUTES = 15;
 export const MAX_ATTEMPTS = 5;
@@ -67,6 +68,8 @@ export type Deps = {
   now?: Date;
   /** Gives the Expert role (tests pass a fake). Returns an error message, or null when it worked. */
   addRole?: (userId: string) => Promise<string | null>;
+  /** Gives project roles (P101...) after /code; tests pass a fake. Defaults to the real API when the bot is set up. */
+  roleApi?: RoleApi | null;
   /** The code (tests pass a fixed one). */
   makeCode?: () => string;
 };
@@ -198,7 +201,10 @@ export async function finishVerification(i: Interaction, deps: Deps): Promise<st
     .where(eq(discordLinks.id, link.id));
   const roleError = await (deps.addRole ?? discordRoleAdder(env))(user.id);
   await log(db, "discord.verified", link.expertId, `Discord ${user.global_name || user.username || user.id} verified as ${maskEmail(link.email)}${roleError ? ` (role not given: ${roleError})` : ""}`);
+  // Already in a project (signed before verifying on Discord)? Open its channels too (3 Dec 2026).
+  const projects = link.expertId ? await grantProjectRoles(db, deps.roleApi === undefined ? discordRoleApi(env) : deps.roleApi, link.expertId) : { given: 0, failed: [] };
   if (roleError) return "Your email is verified. We couldn't give you access automatically, so the team has been told and will add you shortly.";
+  if (projects.given) return "You're verified. Welcome to FynoLabs! The community channels and your project's channels are open to you now.";
   return "You're verified. Welcome to FynoLabs! The community channels are open to you now.";
 }
 
