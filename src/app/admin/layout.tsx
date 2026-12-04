@@ -31,7 +31,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             You have view-only access. Ask an admin to change your role.
           </div>
         ) : null}
-        <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
+        {/* z-40: above everything in the page (sticky table headers are z-20), so the account menu opens over them. */}
+        <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
           <div className="flex h-14 items-center gap-3 px-5 md:px-8">
             <MobileNav access={access} />
             <div className="lg:hidden">

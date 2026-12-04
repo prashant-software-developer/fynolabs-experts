@@ -7,7 +7,7 @@ import { useFormStatus } from "react-dom";
 import { chooseNewPassword, forgotPassword, sendNewCode, signInWithPassword, signUp, updatePassword, verifyWithCode, type AuthFormState } from "@/app/(auth)/actions";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import { buttonClass } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { PageLoader, Spinner } from "@/components/ui/spinner";
 import { Notice } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { PasswordInput } from "./password-input";
@@ -26,6 +26,15 @@ function Submit({ children, pending: pendingText, variant = "primary" }: { child
       )}
     </button>
   );
+}
+
+/**
+ * While signing in: one full-page loader over the sign-in page (4 Dec 2026, Prashant: not the page's
+ * logo and then a second logo loader), until the next page takes over. Gone again if sign-in fails.
+ */
+function PendingCover() {
+  const { pending } = useFormStatus();
+  return pending ? <PageLoader cover label="Signing in" subject="your account" /> : null;
 }
 
 function EmailInput({ defaultValue, invalid, autoFocus, describedBy }: { defaultValue?: string; invalid?: boolean; autoFocus?: boolean; describedBy?: string }) {
@@ -75,6 +84,7 @@ export function SignInForm({ callbackUrl, email }: { callbackUrl: string | null;
         <PasswordInput id="password" name="password" autoComplete="current-password" autoFocus={Boolean(email)} />
       </div>
       <Submit pending="Signing in...">Sign in</Submit>
+      <PendingCover />
     </form>
   );
 }

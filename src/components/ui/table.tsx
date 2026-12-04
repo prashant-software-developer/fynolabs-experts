@@ -7,13 +7,15 @@ import { cn } from "./cn";
  * List table: a quiet header row (13px, sentence case) on the canvas tint, 56px rows divided by
  * hairlines, a soft hover. The first and last columns line up with the card's 24px edge.
  * `sticky`: the table scrolls inside its own box and the header row stays in view (long lists).
+ * Its header cells sit at z-20, under the admin top bar (z-40) and its account menu: at z-30 they
+ * painted over the open account menu (4 Dec 2026, Prashant's screenshot on Platforms).
  * `dense`: 48px rows and tighter columns, for wide tables with many columns.
  */
 export function Table({ children, className, sticky, dense }: { children: ReactNode; className?: string; sticky?: boolean; dense?: boolean }) {
   return (
     <div
       className={cn(
-        sticky ? "max-h-[calc(100vh-14rem)] min-h-0 overflow-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-30 [&_thead_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]" : "overflow-x-auto",
+        sticky ? "max-h-[calc(100vh-14rem)] min-h-0 overflow-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20[&_thead_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]" : "overflow-x-auto",
         dense && "[&_td]:h-12 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6",
         className,
       )}
