@@ -584,7 +584,7 @@ function CommunicationsTab({ d, flash }: { d: ProfileData; flash: Flash }) {
           <div className="pt-5 pb-1">
             <h3 className="text-[15px] text-foreground">Channels</h3>
           </div>
-          <Toggle name="email" label="Email" defaultChecked={yes("email")} />
+          <Toggle name="email" label="Email updates" help="New roles, programme news and community updates. Emails about your own applications and work always come." defaultChecked={yes("email") && !d.emailOptOut} />
           <Toggle name="whatsapp" label="WhatsApp" help="To the phone number on your profile." defaultChecked={yes("whatsapp")} />
           <div className="pt-5 pb-1">
             <h3 className="text-[15px] text-foreground">Opportunities</h3>

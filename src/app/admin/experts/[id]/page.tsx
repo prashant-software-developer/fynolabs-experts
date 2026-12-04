@@ -58,7 +58,7 @@ import { GroupExtra, Prop, RecordCenter, RecordFields, RecordIdentity, RecordLay
 import { MapBadge, SectionBlocked, StageBar } from "@/components/talent/bits";
 import { StageForm } from "@/components/talent/client";
 import { addSelectedToRequirement, appendNote, deleteExpert, recordConsent, uploadCv } from "../actions";
-import { addExpertNote, addExpertsToJob, changeDocumentStatus, movePipelineStage, saveOutreach, savePipeline } from "../talent-actions";
+import { addExpertNote, addExpertsToJob, changeDocumentStatus, movePipelineStage, saveOutreach, savePipeline, setBulkEmail } from "../talent-actions";
 import { changeReferralOutcome } from "../../send-referrals/actions";
 
 // The centre panel's tabs. Activity (the timeline) comes first; the old ?tab=profile and
@@ -174,7 +174,18 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
           <Prop label="LinkedIn">{e.linkedinUrl ? <a href={e.linkedinUrl} target="_blank" rel="noreferrer noopener" title={e.linkedinUrl} className="block truncate text-primary hover:underline">{e.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "")}</a> : null}</Prop>
           <Prop label="Links" stack>{crm?.links ? <span className="whitespace-pre-line break-all">{crm.links}</span> : null}</Prop>
           {contact && details ? <Prop label="Address">{[details.addressLine1, details.addressLine2, details.postalCode].filter(Boolean).join(", ") || null}</Prop> : null}
-          <Prop label="Bulk emails">{crm?.emailOptOut ? "Opted out" : "Subscribed"}</Prop>
+          <Prop label="Bulk emails">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {crm?.emailOptOut ? "Opted out" : "Subscribed"}
+              {canEdit && e.email ? (
+                <form action={setBulkEmail}>
+                  <input type="hidden" name="id" value={e.id} />
+                  <input type="hidden" name="to" value={crm?.emailOptOut ? "in" : "out"} />
+                  <button className="text-[13px] text-primary hover:underline">{crm?.emailOptOut ? "Turn back on" : "Opt out"}</button>
+                </form>
+              ) : null}
+            </span>
+          </Prop>
         </FieldGroup>
         <FieldGroup
           title="Pipeline and outreach"

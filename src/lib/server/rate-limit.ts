@@ -17,6 +17,8 @@ export const LIMITS = {
   mail_email: { max: 5, minutes: 60 },
   reset_ip: { max: 10, minutes: 60 },
   verify_ip: { max: 30, minutes: 15 },
+  // The public unsubscribe form (an address typed in).
+  unsub_ip: { max: 20, minutes: 60 },
 } as const;
 export type LimitKind = keyof typeof LIMITS;
 

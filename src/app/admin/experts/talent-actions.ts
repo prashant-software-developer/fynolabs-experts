@@ -13,6 +13,10 @@ import { addTimelineNote, changeTags, setDocumentStatus, setDoNotContact, update
 import { addGroupMembers } from "@/lib/server/referrals";
 import { prepareCampaign } from "@/lib/server/campaigns";
 import { isUuid } from "@/lib/server/experts";
+import { optOutEmail, resubscribeEmail } from "@/lib/server/unsubscribe";
+import { experts } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
 
 const opt = (fd: FormData, k: string) => (fd.has(k) ? str(fd, k) : undefined);
 
@@ -159,5 +163,26 @@ export async function bulkExperts(fd: FormData) {
       redirect(`/admin/send-referrals?ids=${picked.slice(0, 200).join(",")}`);
     }
     redirect(withFlash(back, "error", "Unknown action."));
+  });
+}
+
+/** Bulk emails on or off for one expert (a "stop" reply, or they asked to be back on). Same rule as the unsubscribe page. */
+export async function setBulkEmail(fd: FormData) {
+  const id = str(fd, "id");
+  const back = returnPath(fd, `/admin/experts/${isUuid(id) ? id : ""}`);
+  await bounce(back, async () => {
+    const user = await authorizeIn("profiles", "experts.edit");
+    if (!isUuid(id)) redirect(withFlash(back, "error", "Unknown expert."));
+    const db = await getDb();
+    const [e] = await db.select({ email: experts.email }).from(experts).where(eq(experts.id, id)).limit(1);
+    if (!e?.email) redirect(withFlash(back, "error", "This expert has no email."));
+    if (str(fd, "to") === "out") {
+      await optOutEmail(db, e.email, { source: "team", actor: user });
+      revalidatePath(`/admin/experts/${id}`);
+      redirect(withFlash(back, "ok", "Opted out of bulk emails."));
+    }
+    const r = await resubscribeEmail(db, e.email, { source: "team", actor: user });
+    revalidatePath(`/admin/experts/${id}`);
+    redirect(withFlash(back, "ok", r.stillSuppressed && r.stillSuppressed !== "unsubscribed" ? `Back on bulk emails, but the address is still suppressed (${r.stillSuppressed}).` : "Back on bulk emails."));
   });
 }

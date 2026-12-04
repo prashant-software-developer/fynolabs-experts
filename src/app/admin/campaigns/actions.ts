@@ -7,6 +7,7 @@ import { getDb } from "@/db/client";
 import { bounce } from "@/lib/auth/guard";
 import { authorizeIn } from "@/lib/auth/section-guard";
 import { ids, returnPath, str, withFlash } from "@/lib/action-flash";
+import { optOutMany } from "@/lib/server/unsubscribe";
 import { approveCampaign, cancelCampaign, deleteEmailTemplate, expertIdsFor, MAX_RECIPIENTS, prepareCampaign, saveEmailTemplate, sendCampaignBatch, updateCampaignDraft, type RecipientSource } from "@/lib/server/campaigns";
 
 const campaignFields = (fd: FormData) => ({
@@ -124,5 +125,18 @@ export async function sendCampaignAction(fd: FormData) {
     const db = await getDb();
     const res = await sendCampaignBatch(db, user, id);
     redirect(withFlash(back, "error", res.reason));
+  });
+}
+
+/** "Stop" replies and other opt-outs pasted in: each address is opted out of bulk email and suppressed. */
+export async function optOutPastedAction(fd: FormData) {
+  const back = "/admin/campaigns?tab=suppressed";
+  await bounce(back, async () => {
+    const user = await authorizeIn("referrals", "campaigns.manage");
+    const db = await getDb();
+    const { done, invalid } = await optOutMany(db, String(fd.get("emails") ?? ""), user);
+    revalidatePath("/admin/campaigns");
+    if (!done.length) redirect(withFlash(back, "error", invalid.length ? `No valid addresses (${invalid.slice(0, 3).join(", ")}).` : "Paste at least one email address."));
+    redirect(withFlash(back, "ok", `Opted out ${done.length} ${done.length === 1 ? "address" : "addresses"}.${invalid.length ? ` Skipped ${invalid.length} that aren't email addresses: ${invalid.slice(0, 3).join(", ")}${invalid.length > 3 ? "…" : ""}.` : ""}`));
   });
 }

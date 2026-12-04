@@ -13,6 +13,7 @@ import { cleanLongText, cleanText, normalizeLinkedin, normalizePhone, splitList,
 import { logActivity, type Actor } from "./activity";
 import { completedCourses } from "./learn";
 import { completeness, openDeletionRequest, ownCv, ownProfile } from "./portal";
+import { optOutEmail, resubscribeEmail } from "./unsubscribe";
 
 const PORTAL_ACTOR: Actor = { email: "expert-portal", role: "expert" };
 const BY = "expert-portal";
@@ -31,7 +32,7 @@ export async function profileData(db: DB, expertId: string) {
     ownCv(db, expertId),
     openDeletionRequest(db, expertId),
     completedCourses(db, expertId),
-    db.select({ timezone: experts.timezone, links: experts.links }).from(experts).where(eq(experts.id, expertId)).limit(1),
+    db.select({ timezone: experts.timezone, links: experts.links, email: experts.email, emailOptOut: experts.emailOptOut }).from(experts).where(eq(experts.id, expertId)).limit(1),
     db.select().from(expertDetails).where(eq(expertDetails.expertId, expertId)).limit(1),
   ]);
   if (!profile) return null;
@@ -40,6 +41,8 @@ export async function profileData(db: DB, expertId: string) {
     profile,
     timezone: extra[0]?.timezone ?? null,
     links: splitLinks(extra[0]?.links ?? null),
+    /** Opted out of bulk email (the unsubscribe page, a "stop" reply or the Email switch below). */
+    emailOptOut: extra[0]?.emailOptOut ?? false,
     cv,
     deletion,
     certificates,
@@ -325,13 +328,25 @@ export const COMM_KEYS = ["email", "whatsapp", "fullTime", "partTime", "referral
 export async function saveCommunications(db: DB, expertId: string, fd: FormData): Promise<SaveResult> {
   const looking = on(fd, "lookingForWork");
   const prefs = Object.fromEntries(COMM_KEYS.map((k) => [k, on(fd, k)])) as CommPrefs;
-  const [cur] = await db.select({ availability: experts.availability }).from(experts).where(eq(experts.id, expertId)).limit(1);
+  const [cur] = await db.select({ availability: experts.availability, email: experts.email, emailOptOut: experts.emailOptOut }).from(experts).where(eq(experts.id, expertId)).limit(1);
   // Not looking for work: the team sees them as unavailable; turning it back on makes them available.
   if (!looking && cur?.availability !== "unavailable") await updateExpert(db, expertId, { availability: "unavailable" });
   if (looking && cur?.availability === "unavailable") await updateExpert(db, expertId, { availability: "available" });
   await upsertDetails(db, expertId, { lookingForWork: looking, commPrefs: prefs });
+  // The Email switch is the bulk-email opt-out (the same one as the unsubscribe page): signed in, the
+  // address is proven theirs, so they can turn it back on here too.
+  let note = "";
+  if (cur?.email) {
+    if (!prefs.email && !cur.emailOptOut) {
+      await optOutEmail(db, cur.email, { source: "portal", actor: `expert:${expertId}` });
+      note = " You won't get our email updates; emails about your own applications and work still come.";
+    } else if (prefs.email && cur.emailOptOut) {
+      const r = await resubscribeEmail(db, cur.email, { source: "portal", actor: `expert:${expertId}` });
+      if (r.stillSuppressed && r.stillSuppressed !== "unsubscribed") note = ` Our emails to ${cur.email} bounced before, so we can't send to it yet. Write to us if it works again.`;
+    }
+  }
   await log(db, expertId, "communications", ["looking_for_work", "comm_prefs"]);
-  return done(looking ? "Saved." : "Saved. We've paused job outreach until you turn \"Looking for work\" back on.");
+  return done((looking ? "Saved." : "Saved. We've paused job outreach until you turn \"Looking for work\" back on.") + note);
 }
 
 // ---------------------------------------------------------------- Account: avatar
