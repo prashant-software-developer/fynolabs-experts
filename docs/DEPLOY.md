@@ -142,6 +142,23 @@ The same from a terminal: `npm run sync:fynolabs -- --dry-run`, then `CONFIRM_DB
 
 **Errors.** "refused the token (401)": the two token values differ. "isn't there yet (404)": the main site hasn't been pushed (or Lovable hasn't deployed it yet). Any other stop: run it again (it carries on), and if it repeats, send Claude `logs\copy-fynolabs-latest.log` (it has no passwords).
 
+### Opt-outs stay the same on both sites (4 Dec 2026)
+
+Email opt-outs live in two places: the hub (`hub.experts.email_opt_out`, `hub.suppressed_emails`; the
+public page `/unsubscribe`, the portal's Email updates switch, the team's paste box) and the main site
+(`talent_profiles.email_opt_out`, `suppressed_emails`; the unsubscribe link in its campaign emails). The
+main site's edge function **`optout-sync`** keeps them the same, both ways:
+
+- every 10 minutes (pg_cron `optout-sync-every-10-min`), and right after someone uses the main site's own unsubscribe link;
+- opted out on either side means opted out on both; a resubscribe in the hub (kept in `attributes.email_opt_in_at`) clears the main site when it is newer than the opt-out there; main-site bounces and complaints are suppressed here too;
+- the main site's bulk senders (campaigns, job bundles) also ask the hub before every email, so a hub opt-out applies at once.
+
+It uses the secrets `HUB_DATABASE_URL` and `HUB_SYNC_TOKEN` that hub-sync already has: nothing to set up.
+Its rules are `tests/edge/optout-sync-logic.ts` here, a byte-for-byte copy of
+`Main Website - FyonLabs/supabase/functions/_shared/optout-sync-logic.ts`, tested against both schemas
+(`tests/optout-sync-edge.test.ts`; with both repos side by side the test also fails if the two copies
+differ). Change the rules here first, run the tests, then copy the file to the main site.
+
 ## 4. Create your admin account
 
 Double-click **`Create my admin account.bat`** in this folder (or `CONFIRM_DB=yes npm run admin:create -- --email prashant@xocket.sh --name Prashant`). It uses the same `DATABASE_URL` as the copy, so it creates your login in production:

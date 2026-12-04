@@ -6,6 +6,9 @@
 // Opting out sets experts.email_opt_out on every record with that address (main or other email)
 // AND puts the address on hub.suppressed_emails, so it stays blocked even for people not in the hub
 // yet (an import later can't make them emailable again). Campaigns already leave out both.
+// The main site (fynolabs.si) keeps its own opt-outs: the optout-sync function there keeps both
+// the same, every 10 minutes and right after its own unsubscribe link, and checks the hub before
+// every email it sends (tests/edge/optout-sync-logic.ts, a copy of its logic).
 // Emails about the person's own applications, offers, documents and payments still go: those are
 // not bulk email.
 import { randomBytes } from "node:crypto";
@@ -111,11 +114,18 @@ export async function resubscribeEmail(db: DB, rawEmail: string, opts: { source:
   const email = cleanEmail(rawEmail);
   if (!email) return { ok: false, records: 0, stillSuppressed: null };
   const actor = opts.actor ?? `unsubscribe:${opts.source}`;
+  const now = new Date();
   const changed = await db
     .update(experts)
     .set({ emailOptOut: false, emailOptOutAt: null })
     .where(and(sameAddress(email), eq(experts.emailOptOut, true)))
     .returning({ id: experts.id });
+  // When they came back, on every record with the address: the sync with the main site (optout-sync)
+  // clears the main site's opt-out when this is newer than it, instead of opting them out here again.
+  await db
+    .update(experts)
+    .set({ attributes: sql`jsonb_set(coalesce(${experts.attributes}, '{}'::jsonb), '{email_opt_in_at}', ${JSON.stringify(now.toISOString())}::jsonb)` })
+    .where(sameAddress(email));
   await db.delete(suppressedEmails).where(and(eq(suppressedEmails.email, email), eq(suppressedEmails.reason, "unsubscribed")));
   const [left] = await db.select({ reason: suppressedEmails.reason }).from(suppressedEmails).where(eq(suppressedEmails.email, email)).limit(1);
   for (const r of changed) await logActivity(db, { entityType: "expert", entityId: r.id, actor, action: "email_opt_in", detail: { source: opts.source } });
