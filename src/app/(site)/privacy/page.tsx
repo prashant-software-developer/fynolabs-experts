@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { CookieChoiceButton } from "@/components/site/analytics";
 import { contactEmail, siteName, siteUrl } from "@/lib/site";
 
-const UPDATED = "30 November 2026";
+const UPDATED = "5 December 2026";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -37,7 +38,13 @@ export default function PrivacyPage() {
       "Who sees it",
       `The ${name} team, with access limited by role. We share your profile and CV with an AI data partner only for roles you apply to, and only if you agreed to that on the form or in your profile. Partners see only the profiles we put forward to them. The services that host this site and send our emails handle it for us.`,
     ],
-    ["Cookies", "Only the cookies needed to keep you signed in. No advertising or tracking cookies."],
+    [
+      "Cookies",
+      <>
+        The cookies needed to keep you signed in. Google Analytics cookies only if you allow them, to see how people use this site and fynolabs.si (the choice is shared by both). We see
+        counts and pages, never your name or answers, and there are no advertising cookies. <CookieChoiceButton />
+      </>,
+    ],
     [
       "Your choices",
       <>

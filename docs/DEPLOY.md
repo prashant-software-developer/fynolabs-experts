@@ -216,6 +216,18 @@ Email and password work on their own. "Continue with Google" and "Continue with 
    - in a private window, sign up at `/join` with a personal email → the 6-digit code arrives → you land on `/me`; opening `/admin` shows "This part is for the team" (403); "Forgot password?" emails a working link;
    - Admin → Requirements → open one → **Create job from requirement** → Form tab → Share tab → **Open**; open the public link in a private window and apply with a test CV; the applicant shows on the Applicants tab and as an expert.
 
+**Google Analytics (5 Dec 2026):** the hub sends to the same GA4 property as fynolabs.si (`G-6E0XJS33FD`, on admin.fynolabs@gmail.com); nothing to set on Vercel (`NEXT_PUBLIC_GA_ID` overrides the ID if ever needed).
+- **When it loads:** only on `experts.fynolabs.si` (never on localhost, previews or *.vercel.app), never on `/admin` or `/api`, and only after the visitor clicks Allow on the small cookie banner.
+- **Shared with fynolabs.si:**
+  - The choice is the `fyno_consent` cookie on `.fynolabs.si`, so someone who already chose there isn't asked again.
+  - `_ga` sits on `.fynolabs.si` too, so moving between the two sites is one visitor and one session.
+- **Page views:** one on every route change, including `/me`.
+- **Reports:** split the sites with the **Hostname** dimension.
+- **Privacy page:** says so, and its "Change your choice" link asks again.
+- **Code:** `src/lib/analytics.ts` (rules, tested in `tests/analytics.test.ts`) and `src/components/site/analytics.tsx` (banner and loader). The CSP allows googletagmanager.com and google-analytics.com.
+
+Vercel Web Analytics (cookieless, Vercel dashboard) keeps running beside it.
+
 **Upload limit:** Vercel accepts request bodies up to 4.5 MB (its standard limit), so CVs and other files stop at **4 MB** everywhere (set 26 Nov 2026 in `src/lib/upload-limit.ts`): the upload boxes refuse a bigger file as soon as it's picked, with the reason, and the server checks again. Job forms made before then say 4 MB too (migration 0007). Bigger files would need object storage (Vercel Blob or R2), still on the roadmap.
 
 ## 8. Later changes to the tables

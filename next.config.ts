@@ -4,17 +4,19 @@ const dev = process.env.NODE_ENV !== "production";
 
 /**
  * Content-Security-Policy for every page (a second line of defence: the app already escapes what it
- * shows). Scripts and styles only from this site (Next.js needs inline ones); pictures from anywhere
+ * shows). Scripts and styles only from this site (Next.js needs inline ones) and Google Analytics; pictures from anywhere
  * on https (company logos); YouTube for Learn videos; forms only to this site and the Google /
  * LinkedIn sign-in pages; no plugins, no <base>, and no other site may frame a page.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  // Google Analytics (5 Dec 2026): gtag.js from googletagmanager.com, hits to google-analytics.com.
+  // It only loads on experts.fynolabs.si after the visitor allows it (src/lib/analytics.ts).
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${dev ? " ws: wss:" : ""}`,
   "media-src 'self' blob: https:",
   "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
   "object-src 'none'",
