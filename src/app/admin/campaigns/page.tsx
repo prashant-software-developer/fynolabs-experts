@@ -20,7 +20,7 @@ import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { CountTabs, Email, Facts, MapBadge, PanelBlock, SectionBlocked } from "@/components/talent/bits";
-import { approveCampaignAction, cancelCampaignAction, deleteTemplateAction, saveTemplateAction, sendCampaignAction } from "./actions";
+import { approveCampaignAction, cancelCampaignAction, deleteTemplateAction, optOutPastedAction, saveTemplateAction, sendCampaignAction } from "./actions";
 
 export const metadata = { title: "Campaigns" };
 const TABS = ["campaigns", "templates", "log", "suppressed"] as const;
@@ -80,7 +80,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       {tab === "campaigns" ? <CampaignsTab sp={sp} manage={manage} approve={can(user.role, "campaigns.approve")} /> : null}
       {tab === "templates" ? <TemplatesTab sp={sp} manage={manage} /> : null}
       {tab === "log" ? <LogTab contact={contact} /> : null}
-      {tab === "suppressed" ? <SuppressedTab contact={contact} /> : null}
+      {tab === "suppressed" ? <SuppressedTab contact={contact} manage={manage} /> : null}
     </>
   );
 }
@@ -338,33 +338,45 @@ async function LogTab({ contact }: { contact: boolean }) {
   );
 }
 
-async function SuppressedTab({ contact }: { contact: boolean }) {
+async function SuppressedTab({ contact, manage }: { contact: boolean; manage: boolean }) {
   const db = await getDb();
   const rows = await listSuppressed(db);
   return (
-    <Section title="Suppressed addresses" description="Bounced, complained or unsubscribed at the sender: never emailed, and left out of every campaign." flush>
-      {rows.length ? (
-        <Table>
-          <THead>
-            <Th>Email</Th>
-            <Th>Why</Th>
-            <Th>Since</Th>
-          </THead>
-          <TBody>
-            {rows.map((r) => (
-              <Tr key={r.id}>
-                <Td className="text-small">
-                  <Email value={r.email} contact={contact} />
-                </Td>
-                <Td>{r.reason}</Td>
-                <Td className="whitespace-nowrap">{fmtDate(r.createdAt)}</Td>
-              </Tr>
-            ))}
-          </TBody>
-        </Table>
-      ) : (
-        <EmptyState size="page" title="No suppressed addresses" />
-      )}
-    </Section>
+    <>
+      {manage ? (
+        <Section title="Opt people out" description="Paste the addresses of people who replied &quot;stop&quot; or asked not to be emailed (any separator). Each one is opted out of bulk email on every record and suppressed, even if they aren't in the hub yet. People can unsubscribe themselves at /unsubscribe.">
+          <form action={optOutPastedAction} className="space-y-3">
+            <textarea name="emails" rows={4} required placeholder={"name@example.com\nother@example.com"} className="control min-h-24 py-2 font-mono text-[13px]" aria-label="Email addresses to opt out" />
+            <div className="flex justify-end">
+              <SubmitButton pendingText="Opting out…">Opt out</SubmitButton>
+            </div>
+          </form>
+        </Section>
+      ) : null}
+      <Section title="Suppressed addresses" description="Bounced, complained or unsubscribed at the sender: never emailed, and left out of every campaign." flush>
+        {rows.length ? (
+          <Table>
+            <THead>
+              <Th>Email</Th>
+              <Th>Why</Th>
+              <Th>Since</Th>
+            </THead>
+            <TBody>
+              {rows.map((r) => (
+                <Tr key={r.id}>
+                  <Td className="text-small">
+                    <Email value={r.email} contact={contact} />
+                  </Td>
+                  <Td>{r.reason}</Td>
+                  <Td className="whitespace-nowrap">{fmtDate(r.createdAt)}</Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
+        ) : (
+          <EmptyState size="page" title="No suppressed addresses" />
+        )}
+      </Section>
+    </>
   );
 }

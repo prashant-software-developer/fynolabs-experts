@@ -15,6 +15,7 @@ export {
   ArrowUpRight,
   At as AtSign,
   Medal as Award,
+  Bell,
   SealCheck as BadgeCheck,
   Money as Banknote,
   ChartBar as BarChart3,

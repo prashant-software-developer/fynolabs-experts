@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, BriefcaseBusiness, ChevronDown, ChevronRight, FileSignature, Mail, Send } from "@/components/icons";
+import { AlertTriangle, Bookmark, BriefcaseBusiness, CheckCircle2, ChevronDown, ChevronRight, FileSignature, Mail, Send } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
@@ -7,7 +7,7 @@ import { fmtDate } from "@/lib/format";
 import { toPublicJob } from "@/lib/jobs-public";
 import { listPublicJobs } from "@/lib/server/jobs";
 import { bucketOf, ownApplications, savedSlugs } from "@/lib/server/portal";
-import { homeData, type HomeTask } from "@/lib/server/portal-home";
+import { dueInfo, homeData, type HomeTask } from "@/lib/server/portal-home";
 import { ownDocuments } from "@/lib/server/portal-documents";
 import { rateText } from "@/lib/server/payouts";
 import { PortalCard, PortalEmpty, PortalHeader, PortalTabs } from "@/components/portal/page";
@@ -22,22 +22,24 @@ export const metadata = { title: "Home" };
 const TABS = ["offers", "projects", "applications", "saved"] as const;
 type Tab = (typeof TABS)[number];
 
-function dueText(due: string | null): { text: string; urgent: boolean } | null {
-  if (!due) return null;
-  const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000);
-  if (days < 0) return { text: `Overdue by ${-days} day${days === -1 ? "" : "s"}`, urgent: true };
-  if (days === 0) return { text: "Due today", urgent: true };
-  return { text: `Due in ${days} day${days === 1 ? "" : "s"}`, urgent: days <= 3 };
-}
+const DUE_TONE = { overdue: "danger", today: "danger", soon: "warning", later: "neutral" } as const;
 
+/** One important task. Overdue / due soon ones get a coloured edge and a due chip (3 Dec 2026, Vansh: an indicator for important tasks). */
 function TaskCard({ t }: { t: HomeTask }) {
-  const due = dueText(t.due);
+  const due = dueInfo(t.due);
+  const edge = due?.level === "overdue" || due?.level === "today" ? "border-l-danger" : due?.level === "soon" ? "border-l-warning" : "border-l-primary";
   return (
-    <PortalCard className="flex flex-col p-5">
-      {due ? <p className={due.urgent ? "mb-2 text-xs text-danger" : "mb-2 text-xs text-muted-foreground"}>{due.text}</p> : null}
-      <h3 className="text-[17px] leading-snug text-foreground">{t.title}</h3>
-      <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">{t.body}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+    <PortalCard className={`flex flex-col border-l-[3px] p-4 ${edge}`}>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-[15px] leading-snug font-medium text-foreground">{t.title}</h3>
+        {due ? (
+          <Badge tone={DUE_TONE[due.level]} pill className="shrink-0">
+            {due.text}
+          </Badge>
+        ) : null}
+      </div>
+      <p className="mt-1 flex-1 text-[13px] leading-relaxed text-muted-foreground">{t.body}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {t.form === "confirm-availability" ? (
           <>
             <Link href={t.href} className={buttonClass("ghost", "sm")}>
@@ -150,23 +152,38 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             : "offers";
   // Every tab names itself in the address: plain /me opens the default tab, so a link to /me alone could bounce.
   const tabHref = (t: Tab) => `/me?tab=${t}`;
+  const urgentCount = h.tasks.filter((t) => dueInfo(t.due)?.urgent).length;
   return (
     <>
       <PortalHeader title={`Welcome back, ${h.firstName}!`} />
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
 
-      <section className="mb-12" aria-labelledby="tasks-title">
-        <h2 id="tasks-title" className="mb-4 text-[17px] text-muted-foreground">
-          Important tasks <span className="tabular">({h.tasks.length})</span>
-        </h2>
+      <section className="mb-10" aria-labelledby="tasks-title">
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <h2 id="tasks-title" className="text-[17px] text-foreground">
+            Important tasks
+          </h2>
+          {h.tasks.length ? (
+            <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] text-white tabular ${urgentCount ? "bg-danger" : "bg-primary"}`}>{h.tasks.length}</span>
+          ) : null}
+          {urgentCount ? (
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-danger">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+              {urgentCount} need{urgentCount === 1 ? "s" : ""} you soon
+            </span>
+          ) : null}
+        </div>
         {h.tasks.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {h.tasks.map((t) => (
               <TaskCard key={t.key} t={t} />
             ))}
           </div>
         ) : (
-          <PortalCard className="px-5 py-5 text-sm text-muted-foreground">You&apos;re all caught up. We&apos;ll put anything that needs you here.</PortalCard>
+          <PortalCard className="flex items-center gap-2.5 px-4 py-4 text-sm text-muted-foreground">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
+            You&apos;re all caught up. We&apos;ll put anything that needs you here.
+          </PortalCard>
         )}
       </section>
 

@@ -8,6 +8,7 @@ import { ownExpertId } from "@/lib/auth/expert";
 import { checkCvUpload } from "@/lib/server/cv";
 import { completeness, isStep, ONBOARDING_STEPS, ownCv, ownProfile, requestDeletion, saveStep, setOwnConsent, toggleSaved, uploadOwnCv, type StepValues } from "@/lib/server/portal";
 import { confirmAvailability } from "@/lib/server/portal-home";
+import { markNotificationsSeen } from "@/lib/server/portal-notifications";
 
 export type StepFormState = { errors?: Record<string, string>; values?: StepValues; message?: string };
 
@@ -86,4 +87,11 @@ export async function toggleSavedRole(fd: FormData) {
   revalidatePath("/me");
   const to = back.startsWith("/me") && !back.startsWith("//") ? back.split("?")[0] + (back.includes("tab=saved") ? "?tab=saved" : "") : "/me?tab=saved";
   redirect(msg(to, "ok", saved ? "Saved. Find it under Home → Saved." : "Removed from Saved."));
+}
+
+/** The notification panel was opened: everything in it is now read (the unread count resets on every device). */
+export async function markMyNotificationsSeen(): Promise<void> {
+  const id = await ownExpertId();
+  if (!id) return;
+  await markNotificationsSeen(await getDb(), id);
 }
