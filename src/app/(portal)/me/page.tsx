@@ -11,6 +11,7 @@ import { dueInfo, homeData, type HomeTask } from "@/lib/server/portal-home";
 import { ownDocuments } from "@/lib/server/portal-documents";
 import { rateText } from "@/lib/server/payouts";
 import { PortalCard, PortalEmpty, PortalHeader, PortalTabs } from "@/components/portal/page";
+import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
@@ -380,6 +381,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           />
         )
       ) : null}
+
+      {/* The "Four ways to stay in the loop" email, for signed-in experts too (they never see the public board). */}
+      <StayInTheLoop
+        variant="portal"
+        ways={stayInTheLoopWays({
+          href: "/me/profile",
+          title: "Keep your profile up to date",
+          body: "Your field, experience and availability are how we match you to the right roles.",
+          cta: "Open profile",
+        })}
+      />
     </>
   );
 }

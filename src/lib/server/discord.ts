@@ -12,6 +12,7 @@ import { createHash, createPublicKey, randomInt, timingSafeEqual, verify } from 
 import { and, eq, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { activity, discordLinks, experts } from "@/db/schema";
+import { COMMUNITY } from "@/lib/community";
 import { normalizeEmail } from "@/lib/normalize";
 import { maskEmail } from "@/lib/auth/permissions";
 import { brandedEmail, sendEmail } from "@/lib/server/email";
@@ -22,7 +23,7 @@ export const CODE_MINUTES = 15;
 export const MAX_ATTEMPTS = 5;
 export const MAX_SENDS_PER_HOUR = 3;
 const JOIN_URL = "https://experts.fynolabs.si/join";
-const DISCORD_INVITE = "https://discord.gg/jWGKZ33Ymu";
+const DISCORD_INVITE = COMMUNITY.discord;
 
 type Env = Record<string, string | undefined>;
 

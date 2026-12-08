@@ -9,6 +9,7 @@ import { siteName, siteUrl } from "@/lib/site";
 import { JobRow } from "@/components/jobs/job-row";
 import { JobsBoardArt } from "@/components/site/jobs-board-art";
 import { siteButton } from "@/components/site/site-button";
+import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
 
@@ -30,8 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The public job board, laid out like the FynoLabs website's /jobs page: a hero with the field-to-board
- * drawing, then one row per open role. Guests and the team see it; signed-in experts get the same
- * roles inside the portal (/me/jobs, see src/lib/auth/account.ts).
+ * drawing, then one row per open role, then "Four ways to stay in the loop". Guests and the team see it;
+ * signed-in experts get the same roles inside the portal (/me/jobs, see src/lib/auth/account.ts).
  */
 export default async function JobBoardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -114,15 +115,16 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
-      <section className="flex flex-col gap-6 border-t border-border pt-10 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-2">
-          <h2 className="text-[clamp(1.25rem,1.15rem+0.45vw,1.5rem)] leading-[1.3] font-light text-foreground">Not seeing your field?</h2>
-          <p className="max-w-xl text-small text-muted-foreground">Create an expert profile once. When a role fits your skills, we invite you first.</p>
-        </div>
-        <Link href="/join?mode=signup" className={siteButton("secondary")}>
-          Create your profile {btnArrow}
-        </Link>
-      </section>
+      {/* The "Four ways to stay in the loop" email as a section (9 Dec 2026, Prashant); it took the place of
+          "Not seeing your field?", whose line now sits in the first way. */}
+      <StayInTheLoop
+        ways={stayInTheLoopWays({
+          href: "/join?mode=signup",
+          title: "Create your expert profile",
+          body: "Add your field, experience and availability. Not seeing your field? When a role fits, we invite you first.",
+          cta: "Create profile",
+        })}
+      />
     </div>
   );
 }
