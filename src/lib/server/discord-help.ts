@@ -1,6 +1,6 @@
 // Discord help desk (2 Dec 2026, Prashant: "in help, a user submits one query title, the thread holds
 // its description, and the Core Team is tagged to help them out").
-//   /help  → a short form (project + title + details) opens in Discord
+//   /help  → a short form (project + email + title + details) opens in Discord
 //   submit → the bot opens a public thread in #help named after the project and the title, posts the
 //            details with the member and @Core Team tagged, and replies (only to the member) with the link.
 // Members can't post in #help itself, only inside threads, so the channel stays a clean list of
@@ -12,8 +12,21 @@
 // gets one choice, "General". The Core Team sees every project. The submitted choice is checked again
 // against the member's roles, and leads the thread's name ("P101 · I didn't get my login").
 //
-// Settings: DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_EXPERT_ROLE_ID; optional DISCORD_HELP_CHANNEL_ID
-// and DISCORD_CORE_ROLE_ID (otherwise found by name: the channel ending "help", the role "Core Team").
+// Email (9 Dec 2026, Prashant: "ask email on thread open", "register on expert hub for better help").
+// The form asks for the email the member uses for the project (e.g. on SME Careers), filled in with the
+// email they verified on Discord when we know it. #help threads are public, so the email never goes in
+// the thread: the bot posts it to the team-only #team channel with the member's Expert Hub profile, and
+// keeps it in the hub's activity log. When we know of no Expert Hub profile at all, the thread asks the
+// member to create one with that email.
+//
+// Settings: DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_EXPERT_ROLE_ID; optional DISCORD_HELP_CHANNEL_ID,
+// DISCORD_TEAM_CHANNEL_ID and DISCORD_CORE_ROLE_ID (otherwise found by name: the channel ending "help",
+// the text channel "team", the role "Core Team").
+import { eq, sql } from "drizzle-orm";
+import type { DB } from "@/db/client";
+import { activity, discordLinks, experts } from "@/db/schema";
+import { maskEmail } from "@/lib/auth/permissions";
+import { normalizeEmail } from "@/lib/normalize";
 import type { Interaction, SubmittedComponent } from "@/lib/server/discord";
 
 type Env = Record<string, string | undefined>;
@@ -21,6 +34,9 @@ type Env = Record<string, string | undefined>;
 export const HELP_MODAL_ID = "fyno_help";
 export const TITLE_MAX = 90;
 export const DETAILS_MAX = 1500;
+export const EMAIL_MAX = 254;
+export const JOIN_URL = "https://experts.fynolabs.si/join";
+export const ADMIN_EXPERT_URL = "https://experts.fynolabs.si/admin/experts/";
 const API = "https://discord.com/api/v10";
 const DEFAULT_HELP_CHANNEL = "1576982904112812123";
 
@@ -53,10 +69,11 @@ export function helpProjects(memberRoleIds: string[], roles: GuildRole[], coreRo
   return out.slice(0, 25); // Discord's limit for one dropdown
 }
 
-/** The form Discord shows when someone types /help: their projects first, then the question. */
-export function helpModal(projects: HelpProject[] = [{ ...GENERAL }]) {
+/** The form Discord shows when someone types /help: their projects first, then their email, then the question. */
+export function helpModal(projects: HelpProject[] = [{ ...GENERAL }], email?: string | null) {
   const choices = projects.length ? projects.slice(0, 25) : [{ ...GENERAL }];
   const single = choices.length === 1;
+  const known = email && email.length <= EMAIL_MAX ? email : null;
   return {
     type: 9,
     data: {
@@ -76,6 +93,12 @@ export function helpModal(projects: HelpProject[] = [{ ...GENERAL }]) {
             required: true,
             options: choices.map((p) => ({ label: p.label, value: p.value, ...(p.description ? { description: p.description } : {}), ...(single ? { default: true } : {}) })),
           },
+        },
+        {
+          type: 18,
+          label: "Your email",
+          description: "The one you use for this project (e.g. on SME Careers). Only the team sees it.",
+          component: { type: 4, custom_id: "email", style: 1, min_length: 6, max_length: EMAIL_MAX, required: true, placeholder: "you@example.com", ...(known ? { value: known } : {}) },
         },
         {
           type: 18,
@@ -135,6 +158,58 @@ export function botApi(env: Env = process.env, timeoutMs?: number): HelpApi {
   };
 }
 
+// ---------------------------------------------------------------- the Expert Hub side
+
+/** What the help desk reads from, and notes in, the Expert Hub. Tests pass a fake. */
+export type HelpHub = {
+  /** The email this Discord account verified with (/verify), and its Expert Hub profile. */
+  verified(discordUserId: string): Promise<{ email: string; expertId: string | null } | null>;
+  /** The Expert Hub profile with this email. */
+  expertByEmail(email: string): Promise<{ id: string } | null>;
+  /** A line in the hub's activity log, so the request and its email are on record even if #team misses it. */
+  log(entityId: string | null, summary: string, detail: Record<string, unknown>): Promise<void>;
+};
+
+/** The real hub: the database, opened on first use (pass getDb so a slow start counts against the form's wait). */
+export function dbHelpHub(db: DB | (() => Promise<DB>)): HelpHub {
+  const conn = typeof db === "function" ? db : async () => db;
+  return {
+    async verified(discordUserId) {
+      const d = await conn();
+      const [row] = await d
+        .select({ email: discordLinks.email, expertId: discordLinks.expertId, verifiedAt: discordLinks.verifiedAt })
+        .from(discordLinks)
+        .where(eq(discordLinks.discordUserId, discordUserId))
+        .limit(1);
+      return row?.verifiedAt ? { email: row.email, expertId: row.expertId ?? null } : null;
+    },
+    async expertByEmail(email) {
+      const d = await conn();
+      const [row] = await d.select({ id: experts.id }).from(experts).where(sql`lower(${experts.email}) = ${email.toLowerCase()}`).limit(1);
+      return row ?? null;
+    },
+    async log(entityId, summary, detail) {
+      const d = await conn();
+      await d.insert(activity).values({ entityType: "expert", entityId: entityId ?? "unknown", actorEmail: "discord-help", action: "discord.help_request", detail: { summary, ...detail } });
+    },
+  };
+}
+
+/** The member's verified email, if the hub answers in time (Discord shows the form only if we answer within 3 s). */
+async function knownEmail(hub: HelpHub | undefined, userId: string | undefined, waitMs: number): Promise<string | null> {
+  if (!hub || !userId) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), waitMs);
+  });
+  try {
+    const found = await Promise.race([hub.verified(userId).catch(() => null), late]);
+    return found?.email ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // The server's roles change rarely; keep them for 10 minutes so the form opens fast (Discord allows 3 s).
 const ROLES_TTL_MS = 10 * 60_000;
 let rolesCache: { guild: string; at: number; roles: GuildRole[] } | null = null;
@@ -168,10 +243,11 @@ export async function memberProjects(i: Interaction, deps: { env?: Env; api?: He
   return helpProjects(i.member?.roles ?? [], roles, env.DISCORD_CORE_ROLE_ID || null);
 }
 
-/** /help: the form with the member's projects. Never throws; if Discord is slow, the picker offers General. */
-export async function helpForm(i: Interaction, deps: { env?: Env; api?: HelpApi } = {}) {
-  const projects = await memberProjects(i, deps).catch(() => null);
-  return helpModal(projects ?? [{ ...GENERAL }]);
+/** /help: the form with the member's projects and, when we know it, their verified email filled in. Never throws; if Discord is slow, the picker offers General; if the hub is slow, the email starts empty. */
+export async function helpForm(i: Interaction, deps: { env?: Env; api?: HelpApi; hub?: HelpHub; emailWaitMs?: number } = {}) {
+  const userId = (i.member?.user ?? i.user)?.id;
+  const [projects, email] = await Promise.all([memberProjects(i, deps).catch(() => null), knownEmail(deps.hub, userId, deps.emailWaitMs ?? 1200)]);
+  return helpModal(projects ?? [{ ...GENERAL }], email);
 }
 
 async function coreRoleId(api: HelpApi, env: Env): Promise<string | null> {
@@ -180,8 +256,21 @@ async function coreRoleId(api: HelpApi, env: Env): Promise<string | null> {
   return roles?.find(isCoreTeam)?.id ?? null;
 }
 
-/** The form was sent: open the thread, post the details, tag the member and the Core Team. Returns the reply text. */
-export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpApi } = {}): Promise<string> {
+/** The team-only channel for what can't go in a public thread: DISCORD_TEAM_CHANNEL_ID, or the text channel named "team". */
+async function teamChannelId(api: HelpApi, env: Env): Promise<string | null> {
+  if (env.DISCORD_TEAM_CHANNEL_ID) return env.DISCORD_TEAM_CHANNEL_ID;
+  try {
+    const res = await api("GET", `/guilds/${env.DISCORD_GUILD_ID}/channels`);
+    if (!res.ok) return null;
+    const channels = (await res.json()) as { id: string; name?: string; type?: number }[];
+    return channels.find((c) => c.type === 0 && (c.name ?? "").trim().toLowerCase() === "team")?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The form was sent: open the thread, post the details, tag the member and the Core Team, and give the team the email privately. Returns the reply text. */
+export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpApi; hub?: HelpHub } = {}): Promise<string> {
   const env = deps.env ?? process.env;
   const user = i.member?.user ?? i.user;
   if (!user) return "We couldn't tell who sent this. Please try again.";
@@ -189,6 +278,12 @@ export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpAp
   const title = field(i, "title");
   const details = field(i, "details");
   if (title.length < 5 || details.length < 10) return "Please add a short title and a few words of detail, then try `/help` again.";
+  const oneLineTitle = title.replace(/[\r\n]+/g, " ").slice(0, TITLE_MAX);
+
+  // A form opened before the email field existed has none; a typo stops here, with their words to paste back.
+  const rawEmail = field(i, "email");
+  const email = rawEmail ? normalizeEmail(rawEmail) : null;
+  if (rawEmail && !email) return `That email doesn't look right. Type \`/help\` again. Here's what you wrote, so you can paste it back:\n\n**${oneLineTitle}**\n${details.slice(0, DETAILS_MAX)}`;
 
   const api = deps.api ?? botApi(env);
   // The project they picked must still be one of theirs. A form opened before the picker existed has none.
@@ -207,25 +302,75 @@ export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpAp
   }
   const onProject = project && project.value !== GENERAL.value ? project.value : null;
 
+  // Who they are on the Expert Hub: the email they verified on Discord, and the profile with the email they gave.
+  const hub = deps.hub;
+  const [verified, match] = await Promise.all([
+    hub ? hub.verified(user.id).catch(() => null) : Promise.resolve(null),
+    hub && email ? hub.expertByEmail(email).catch(() => null) : Promise.resolve(null),
+  ]);
+  // Ask them to sign up only when we know of no profile at all (a verified member already has one).
+  const askToJoin = Boolean(hub && email && !match && !verified);
+
   const channel = env.DISCORD_HELP_CHANNEL_ID || DEFAULT_HELP_CHANNEL;
   const thread = await api("POST", `/channels/${channel}/threads`, { name: threadName(onProject ? `${onProject} · ${title}` : title), type: 11, auto_archive_duration: 10080, invitable: true });
   if (!thread.ok) return `We couldn't open your help thread (Discord answered ${thread.status}). Please message the Core Team directly.`;
   const { id: threadId } = (await thread.json()) as { id: string };
+  const threadUrl = `https://discord.com/channels/${env.DISCORD_GUILD_ID}/${threadId}`;
+  const name = user.global_name || user.username || null;
+
+  // The email and the Expert Hub profile go to the team-only channel, never to the public thread.
+  let noted = false;
+  if (email) {
+    const profileId = match?.id ?? verified?.expertId ?? null;
+    const verifiedAs = verified && verified.email.toLowerCase() !== email ? ` (verified on Discord as ${maskEmail(verified.email)})` : "";
+    const hubLine = !hub
+      ? "Expert Hub: couldn't check just now"
+      : match
+        ? `Expert Hub: ${ADMIN_EXPERT_URL}${match.id}${verifiedAs}`
+        : verified
+          ? `Expert Hub: no profile with this email. Verified on Discord as ${maskEmail(verified.email)}${profileId ? `: ${ADMIN_EXPERT_URL}${profileId}` : ""}`
+          : "Expert Hub: no profile yet (asked to create one with this email)";
+    const teamChannel = await teamChannelId(api, env);
+    if (teamChannel) {
+      const note = await api("POST", `/channels/${teamChannel}/messages`, {
+        content: [`**Help request** in <#${threadId}>${project ? ` · ${project.label}` : ""}`, `From <@${user.id}>${name ? ` (${name})` : ""}`, `Email for this request: ${email}`, hubLine].join("\n"),
+        allowed_mentions: { parse: [] },
+      }).catch(() => null);
+      noted = Boolean(note?.ok);
+    }
+  }
 
   const core = await coreRoleId(api, env);
   const tag = core ? `<@&${core}>` : "Core Team";
-  const body = [
-    `**${title.replace(/[\r\n]+/g, " ").slice(0, TITLE_MAX)}**`,
+  const lines = [
+    `**${oneLineTitle}**`,
     `Asked by <@${user.id}>${project ? ` · Project: ${project.label}` : ""}`,
     "",
     details.slice(0, DETAILS_MAX),
     "",
-    `${tag}, please help out here. <@${user.id}>, reply in this thread with anything else (never passwords, OTPs or ID numbers).`,
-  ].join("\n");
+    `${tag}, please help out here${noted ? " (their email and Expert Hub profile are in #team)" : ""}. <@${user.id}>, reply in this thread with anything else (never emails, passwords, OTPs or ID numbers).`,
+  ];
+  if (askToJoin) lines.push("", `<@${user.id}>, we couldn't find your email on the Expert Hub. Please create your profile with it at ${JOIN_URL}, then reply "done" here so we can help faster.`);
   const msg = await api("POST", `/channels/${threadId}/messages`, {
-    content: body,
+    content: lines.join("\n"),
     allowed_mentions: { users: [user.id], roles: core ? [core] : [] },
   });
-  if (!msg.ok) return `Your thread is open but the details didn't post (Discord answered ${msg.status}). Please add them here: https://discord.com/channels/${env.DISCORD_GUILD_ID}/${threadId}`;
-  return `Thanks! Your question is in #help${project ? ` under ${project.label}` : ""} and the Core Team has been tagged: https://discord.com/channels/${env.DISCORD_GUILD_ID}/${threadId}`;
+
+  // On record in the hub (with the email), whatever happened in Discord.
+  if (hub) {
+    await hub
+      .log(match?.id ?? verified?.expertId ?? null, `Discord help request "${oneLineTitle}"${project ? ` (${project.label})` : ""} from ${name ?? user.id}${email ? `, email ${maskEmail(email)}` : ""}`, {
+        email,
+        threadUrl,
+        project: project?.value ?? null,
+        discordUserId: user.id,
+      })
+      .catch(() => {});
+  }
+
+  if (!msg.ok) return `Your thread is open but the details didn't post (Discord answered ${msg.status}). Please add them here: ${threadUrl}`;
+  let reply = `Thanks! Your question is in #help${project ? ` under ${project.label}` : ""} and the Core Team has been tagged: ${threadUrl}`;
+  if (email) reply += " Only the team sees your email.";
+  if (askToJoin) reply += ` We couldn't find that email on the Expert Hub: create your profile with it at ${JOIN_URL} so we can help faster.`;
+  return reply;
 }

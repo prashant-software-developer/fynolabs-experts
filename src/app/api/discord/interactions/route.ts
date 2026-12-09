@@ -5,7 +5,7 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { runCommand, verifyDiscordSignature, type Interaction } from "@/lib/server/discord";
-import { canAskForHelp, helpForm, HELP_MODAL_ID, submitHelp } from "@/lib/server/discord-help";
+import { canAskForHelp, dbHelpHub, helpForm, HELP_MODAL_ID, submitHelp } from "@/lib/server/discord-help";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,10 +33,11 @@ export async function POST(req: Request) {
   }
   if (i.type === 1) return Response.json({ type: 1 }); // PING
   // /help opens its form at once (a form can't be deferred); only verified members can ask. The form's
-  // project dropdown lists only the member's own projects (their P101... roles), read in under 2 s.
+  // project dropdown lists only the member's own projects (their P101... roles), read in under 2 s, and
+  // the email field starts with the email they verified with when the hub answers within 1.2 s.
   if (i.type === 2 && i.data?.name === "help") {
     if (!canAskForHelp(i)) return Response.json({ type: 4, data: { content: "Please verify first: type `/verify` in #verify with your experts.fynolabs.si email, then try `/help` again.", flags: EPHEMERAL } });
-    return Response.json(await helpForm(i));
+    return Response.json(await helpForm(i, { hub: dbHelpHub(getDb) }));
   }
   const isHelpForm = i.type === 5 && i.data?.custom_id === HELP_MODAL_ID;
   if (i.type !== 2 && !isHelpForm) return Response.json({ type: 4, data: { content: "Not supported.", flags: EPHEMERAL } });
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   after(async () => {
     let content: string;
     try {
-      content = isHelpForm ? await submitHelp(i) : await runCommand(i, { db: await getDb() });
+      content = isHelpForm ? await submitHelp(i, { hub: dbHelpHub(getDb) }) : await runCommand(i, { db: await getDb() });
     } catch (e) {
       // The name only: a database error's text can carry the query's values (an email).
       console.error(`[expert-hub] Discord interaction failed: ${e instanceof Error ? e.name : "error"}`);
