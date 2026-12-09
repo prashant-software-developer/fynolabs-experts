@@ -45,6 +45,17 @@ export function verifyDiscordSignature(publicKeyHex: string, signatureHex: strin
 
 // ---------------------------------------------------------------- the interaction itself
 
+/** A submitted form field: a text input (value) or a dropdown (values), inside a Label (component) or an action row (components). */
+export type SubmittedComponent = {
+  type?: number;
+  id?: number;
+  custom_id?: string;
+  value?: unknown;
+  values?: unknown[];
+  component?: SubmittedComponent;
+  components?: SubmittedComponent[];
+};
+
 export type Interaction = {
   type: number;
   id?: string;
@@ -59,7 +70,7 @@ export type Interaction = {
     options?: { name: string; value?: unknown }[];
     /** Form (modal) submissions: which form, and its fields. */
     custom_id?: string;
-    components?: { components?: { custom_id?: string; value?: unknown }[] }[];
+    components?: SubmittedComponent[];
   };
 };
 

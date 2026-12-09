@@ -5,7 +5,7 @@
 import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { runCommand, verifyDiscordSignature, type Interaction } from "@/lib/server/discord";
-import { canAskForHelp, helpModal, HELP_MODAL_ID, submitHelp } from "@/lib/server/discord-help";
+import { canAskForHelp, helpForm, HELP_MODAL_ID, submitHelp } from "@/lib/server/discord-help";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,10 +32,11 @@ export async function POST(req: Request) {
     return new Response("Bad JSON", { status: 400 });
   }
   if (i.type === 1) return Response.json({ type: 1 }); // PING
-  // /help opens its form at once (a form can't be deferred); only verified members can ask.
+  // /help opens its form at once (a form can't be deferred); only verified members can ask. The form's
+  // project dropdown lists only the member's own projects (their P101... roles), read in under 2 s.
   if (i.type === 2 && i.data?.name === "help") {
     if (!canAskForHelp(i)) return Response.json({ type: 4, data: { content: "Please verify first: type `/verify` in #verify with your experts.fynolabs.si email, then try `/help` again.", flags: EPHEMERAL } });
-    return Response.json(helpModal());
+    return Response.json(await helpForm(i));
   }
   const isHelpForm = i.type === 5 && i.data?.custom_id === HELP_MODAL_ID;
   if (i.type !== 2 && !isHelpForm) return Response.json({ type: 4, data: { content: "Not supported.", flags: EPHEMERAL } });
