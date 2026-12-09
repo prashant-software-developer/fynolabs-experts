@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
-import { TabScroller } from "./tab-scroller";
+import { ScrollFade } from "@/components/ui/scroll-fade";
 
 /** The page title (and an action on the right, e.g. a button). */
 export function PortalHeader({ title, subtitle, action, aside }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; aside?: ReactNode }) {
@@ -44,7 +44,9 @@ export function PortalSectionTitle({ children, action, count, className }: { chi
 export function PortalTabs({ tabs, label = "Sections" }: { tabs: { href: string; label: string; short?: string; active: boolean; count?: number }[]; label?: string }) {
   return (
     <nav className="relative mb-6 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] sm:gap-7 [&::-webkit-scrollbar]:hidden" aria-label={label}>
-      <TabScroller />
+      {/* The open tab slides into view and a cut-off end fades (9 Dec 2026: on phones "Saved" and
+          "Account" sat past the edge with nothing to say they were there). */}
+      <ScrollFade center />
       {tabs.map((t) => (
         <Link
           key={t.href}

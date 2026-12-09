@@ -101,7 +101,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
                     {i.detail}
                   </p>
                 </div>
-                {showOwner && i.owner ? <Person name={i.owner} className="hidden w-40 shrink-0 text-[13px] text-foreground/80 md:inline-flex" /> : null}
+                {showOwner && i.owner ? <Person name={i.owner} className="w-40 shrink-0 text-[13px] text-foreground/80 max-md:hidden" /> : null}
                 {i.due ? <span className="shrink-0">{i.late ? <DueChip due={i.due} today={today} /> : <DueChip due={today} today={today} />}</span> : null}
                 {i.type === "prospect" && canContact && i.expertId ? (
                   <form action={markProspectContacted} className="relative z-10">

@@ -50,9 +50,11 @@ function Bar() {
       start();
     };
     // React takes over (preventDefault) forms that call a server action, so a cancelled event still counts.
+    // Forms that answer in place (data-in-place: profile sections, the CV upload, payout method, quizzes)
+    // never change the address, so the bar would hang for 12 seconds: they show their own spinner instead.
     const onSubmit = (e: SubmitEvent) => {
       const form = e.target as HTMLFormElement | null;
-      if (form?.target === "_blank") return;
+      if (form?.target === "_blank" || form?.closest("[data-in-place]")) return;
       start();
     };
     document.addEventListener("click", onClick, true);

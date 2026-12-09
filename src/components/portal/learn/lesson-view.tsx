@@ -12,6 +12,7 @@ import type { LessonView } from "@/lib/server/learn";
 import { buttonClass } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
 import { cn } from "@/components/ui/cn";
+import { RevealOnMount } from "@/components/ui/reveal";
 import { QuizForm } from "./quiz-form";
 
 /** Lesson text (Markdown, rendered safely by src/lib/markdown.ts). */
@@ -104,12 +105,15 @@ export function LessonPanel({
   index,
   nextHref,
   courseFinished,
+  reveal = false,
 }: {
   slug: string;
   lesson: LessonView;
   index: number;
   nextHref: string | null;
   courseFinished: boolean;
+  /** Just marked done: bring the lesson back into view. */
+  reveal?: boolean;
 }) {
   const kind = lessonKindLabel(lesson.kind);
   const mins = minutesLabel(lesson.minutes);
@@ -126,6 +130,7 @@ export function LessonPanel({
 
   return (
     <section id="lesson" className="scroll-mt-6 overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="lesson-title">
+      {reveal ? <RevealOnMount /> : null}
       <header className="border-b border-border px-5 py-5 sm:px-7">
         <p className="eyebrow text-muted-foreground">
           Lesson {index + 1} · {kind}

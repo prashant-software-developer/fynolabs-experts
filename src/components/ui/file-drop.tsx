@@ -67,12 +67,14 @@ export function FileDrop({ name, accept, label, hint, submitLabel, pendingText =
             {problem}
           </span>
         ) : (
-          <span className="block truncate text-xs text-muted-foreground" role={pending ? "status" : undefined}>
+          <span className="block text-xs text-muted-foreground" role={pending ? "status" : undefined}>
             {pending ? `${pendingText}${file ? ` ${bytes(file.size)}` : ""}` : `${hint} Click or drop a file here.`}
           </span>
         )}
       </span>
-      <span className={buttonClass("secondary", "sm", "hidden sm:inline-flex")} aria-hidden>
+      {/* max-sm:hidden, not "hidden sm:inline-flex": the button's own inline-flex beat a plain "hidden"
+          in Tailwind 4's order, so phones got the button and a cut-off hint (9 Dec 2026 audit). */}
+      <span className={buttonClass("secondary", "sm", "max-sm:hidden")} aria-hidden>
         {pending ? pendingText : submitLabel}
       </span>
       <noscript>

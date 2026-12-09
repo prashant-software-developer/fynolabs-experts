@@ -38,8 +38,9 @@ function JobListRow({ job, app }: { job: PublicJob; app?: App }) {
           <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{meta}</span>
         </span>
         {app ? (
-          <Badge tone="success" pill className="shrink-0" title={`Applied ${fmtDate(app.createdAt)}`}>
-            <span className="hidden sm:inline">Applied · </span>
+          // Grey once it's over (not selected, withdrawn, ended); no "Applied ·" once the work has started.
+          <Badge tone={app.status === "rejected" || app.status === "withdrawn" || app.stage === "ended" ? "muted" : "success"} pill className="shrink-0" title={`Applied ${fmtDate(app.createdAt)}`}>
+            {app.stage === "active" || app.stage === "ended" ? null : <span className="hidden sm:inline">Applied · </span>}
             {app.statusLabel}
           </Badge>
         ) : (

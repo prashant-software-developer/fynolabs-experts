@@ -22,6 +22,7 @@ import { Checkbox, Field, FieldRow, Input, Select, Textarea } from "@/components
 import { FilterSelect } from "@/components/ui/toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
+import { ScrollFade } from "@/components/ui/scroll-fade";
 import { SlideOver } from "@/components/ui/slide-over";
 import { markCalendarEventDone, removeCalendarEvent, saveCalendarEvent } from "./actions";
 
@@ -159,7 +160,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             const dayHref = (d: string) => hrefWith("/admin/calendar", sp, { day: d === range.from ? null : d, event: null, edit: null, new: null, ok: null, error: null });
             return (
               <Section flush>
-                <div className="overflow-x-auto border-b border-border">
+                <div className="relative overflow-x-auto border-b border-border">
+                  <ScrollFade />
                   <ol role="tablist" aria-label="Days" className="grid min-w-[760px]" style={{ gridTemplateColumns: `repeat(${AGENDA_DAYS}, minmax(0, 1fr))` }}>
                     {strip.map((d) => {
                       const items = byDay.get(d) ?? [];
@@ -239,6 +241,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         {view === "month" ? (
           <Section flush>
             <div className="overflow-x-auto">
+              <ScrollFade />
               <table className="w-full min-w-[720px] table-fixed border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border">

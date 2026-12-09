@@ -39,7 +39,7 @@ export function PayoutMethodForm({ method: savedMethod, handle: savedHandle }: {
     setHandle(m === savedMethod ? (savedHandle ?? "") : "");
   };
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <form action={action} className="space-y-5" noValidate data-in-place="">
       {state.message && !stale ? <Notice tone={state.ok ? "success" : "error"}>{state.message}</Notice> : null}
       <fieldset>
         <legend className="mb-2.5 text-[13px] font-medium text-foreground/80">How should we pay you?</legend>

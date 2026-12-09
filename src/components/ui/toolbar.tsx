@@ -47,7 +47,8 @@ export function Toolbar({
     // Two groups (30 Nov 2026): the filters wrap among themselves on the left; the count, page size,
     // columns and layout switch stay together on the right, dropping to their own right-aligned line
     // when there isn't room, instead of breaking up across lines.
-    <form method="get" id={id} role="search" aria-label={label} className={cn("flex flex-wrap items-center gap-x-4 gap-y-3", inset ? "border-b border-border px-4 py-3 sm:px-6" : "mb-4", className)}>
+    // `relative`: a filter panel (Experts → More filters) opens under the whole toolbar, from its left edge.
+    <form method="get" id={id} role="search" aria-label={label} className={cn("relative flex flex-wrap items-center gap-x-4 gap-y-3", inset ? "border-b border-border px-4 py-3 sm:px-6" : "mb-4", className)}>
       {Object.entries(hidden ?? {}).map(([k, v]) => (v || v === 0 ? <input key={k} type="hidden" name={k} value={String(v)} /> : null))}
       <div className="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-2">
       {children}

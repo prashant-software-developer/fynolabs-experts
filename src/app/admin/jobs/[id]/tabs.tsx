@@ -28,6 +28,7 @@ import { jobCandidates, listTemplates, publishProblems } from "@/lib/server/jobs
 import { listPartners, listRequirements } from "@/lib/server/requirements";
 import { inviteToken } from "@/lib/server/tokens";
 import { siteUrl, utmLink } from "@/lib/site";
+import { RevealOnMount } from "@/components/ui/reveal";
 import { ActivityList } from "@/components/activity-list";
 import { PostingSection } from "./posting";
 import { ApplyForm } from "@/components/jobs/apply-form";
@@ -135,6 +136,8 @@ function FieldCard({ f, i, last, jobId, open, manage }: { f: FieldDef; i: number
   const iconBtn = "h-8 w-8 px-0 text-muted-foreground hover:text-foreground";
   return (
     <li id={`q-${f.id}`} className={cn("scroll-mt-24 rounded-md border bg-card", open ? "border-primary/50" : "border-border")}>
+      {/* Back at this question after saving it (the #q-… is lost on the action's redirect). */}
+      {open ? <RevealOnMount /> : null}
       <div className="flex items-start gap-3 px-4 py-3">
         <span className="tabular mt-0.5 w-6 shrink-0 text-[13px] text-muted-foreground">{i + 1}</span>
         <div className="min-w-0 flex-1 space-y-1.5">

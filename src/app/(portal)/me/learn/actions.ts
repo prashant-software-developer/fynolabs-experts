@@ -29,7 +29,8 @@ export async function markLessonDone(fd: FormData) {
   const res = await completeLesson(await getDb(), id, String(fd.get("lessonId") ?? ""));
   if (!res.ok) redirect(withMsg(backTo(fd), "error", res.reason));
   refresh(res.slug);
-  redirect(`/me/learn/${res.slug}?lesson=${res.lessonId}#lesson`);
+  // done=1: the page brings the lesson back into view (the #lesson is lost on an action's redirect).
+  redirect(`/me/learn/${res.slug}?lesson=${res.lessonId}&done=1#lesson`);
 }
 
 export type QuizReviewItem = { chosen: number | null; answer: number; right: boolean; why: string | null };

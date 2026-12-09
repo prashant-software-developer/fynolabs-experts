@@ -140,15 +140,20 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             )}
           </Section>
           <Section title="Last 12 weeks" description="People added and reaching the goal, per week (India time).">
-            <DayBars
-              label="People added and reaching the goal per week"
-              stacked={false}
-              days={funnel.weekly.map((w) => ({ day: w.week, added: w.added, achieved: w.achieved }))}
-              series={[
-                { key: "added", label: "Added", className: "fill-foreground/60" },
-                { key: "achieved", label: "Reached the goal", className: "fill-primary" },
-              ]}
-            />
+            {/* All zeros drew an empty frame (9 Dec 2026 audit): say so instead. */}
+            {funnel.weekly.some((w) => w.added || w.achieved) ? (
+              <DayBars
+                label="People added and reaching the goal per week"
+                stacked={false}
+                days={funnel.weekly.map((w) => ({ day: w.week, added: w.added, achieved: w.achieved }))}
+                series={[
+                  { key: "added", label: "Added", className: "fill-foreground/60" },
+                  { key: "achieved", label: "Reached the goal", className: "fill-primary" },
+                ]}
+              />
+            ) : (
+              <EmptyState title="Nothing in the last 12 weeks." description="Weeks fill in as people are added to the project and reach its goal." padded={false} />
+            )}
           </Section>
           {funnel.tracks.length ? (
             <Section title="Tracks" flush>

@@ -14,16 +14,15 @@ import type { CertificationItem, EducationItem, ExperienceItem, ProjectItem } fr
 import { PortalCard, PortalHeader, PortalTabs } from "@/components/portal/page";
 import { AvatarPicker } from "@/components/portal/profile/avatar-picker";
 import { ItemList, ProfileSection, SaveRow, Toggle, type Flash } from "@/components/portal/profile/bits";
+import { CvUploadForm } from "@/components/portal/profile/cv-upload";
 import { SectionForm } from "@/components/portal/profile/section-form";
 import { Badge, Chips } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
-import { FileDrop } from "@/components/ui/file-drop";
 import { Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { FlashFromParams } from "@/components/ui/feedback";
-import { UPLOAD_HINT } from "@/lib/upload-limit";
 import { requestMyDeletion, setMyConsent } from "../actions";
-import { removeMyAvatar, uploadMyAvatar, uploadMyCvFromProfile } from "./actions";
+import { removeMyAvatar, uploadMyAvatar } from "./actions";
 
 export const metadata = { title: "Profile" };
 
@@ -169,9 +168,7 @@ function ResumeTab({ d, flash }: { d: ProfileData; flash: Flash }) {
             </div>
           </div>
         ) : null}
-        <form action={uploadMyCvFromProfile}>
-          <FileDrop name="file" accept=".pdf,.doc,.docx,.txt,.rtf" label={d.cv ? "Upload a new CV" : "Upload your CV"} hint={UPLOAD_HINT} submitLabel="Upload CV" />
-        </form>
+        <CvUploadForm hasCv={Boolean(d.cv)} />
       </ProfileSection>
 
       <ProfileSection id="education" title="Education" flash={flash}>

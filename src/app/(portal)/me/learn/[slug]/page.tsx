@@ -147,7 +147,7 @@ export default async function CoursePage({ params, searchParams }: { params: Par
             </ol>
           </section>
 
-          {current ? <LessonPanel slug={course.slug} lesson={current} index={index} nextHref={next ? `${base}?lesson=${next.id}#lesson` : null} courseFinished={finished} /> : null}
+          {current ? <LessonPanel slug={course.slug} lesson={current} index={index} nextHref={next ? `${base}?lesson=${next.id}#lesson` : null} courseFinished={finished} reveal={Boolean(one(sp.done))} /> : null}
         </div>
       )}
     </>

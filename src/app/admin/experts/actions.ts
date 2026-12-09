@@ -97,6 +97,30 @@ export async function uploadCv(fd: FormData) {
   });
 }
 
+/**
+ * The same upload, answering in place on the expert's record (9 Dec 2026 audit): the redirect blanked
+ * the page for a moment and brought it back at the top; now the CV list refreshes where it is.
+ */
+export async function uploadCvKeep(_prev: { ok?: string; error?: string; n?: number }, fd: FormData): Promise<{ ok?: string; error?: string; n?: number }> {
+  const id = String(fd.get("id") ?? "");
+  const n = Date.now();
+  let user;
+  try {
+    user = await authorizeIn("profiles", "experts.cv_upload");
+  } catch (e) {
+    if (isForbidden(e)) return { error: e.message, n };
+    throw e;
+  }
+  if (!isUuid(id)) return { error: "Reload the page and try again.", n };
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a file first.", n };
+  const problem = checkCvUpload(file);
+  if (problem) return { error: problem, n };
+  await saveUploadedCv(await getDb(), id, { filename: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }, user);
+  revalidatePath(`/admin/experts/${id}`);
+  return { ok: `${file.name} uploaded and set as current.`, n };
+}
+
 export async function recordConsent(fd: FormData) {
   const id = String(fd.get("id") ?? "");
   await bounce(`/admin/experts/${isUuid(id) ? id : ""}`, async () => {

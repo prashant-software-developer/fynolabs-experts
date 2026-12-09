@@ -231,8 +231,9 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
   const cvAt = (cv as { createdAt?: Date | null } | null)?.createdAt ?? null;
   const profileDone = Boolean(profile?.fullName && profile?.country && (profile?.headline || profile?.domain));
   const steps: Step[] = [
-    { title: "Resume", done: Boolean(cv), line: cv ? (cvAt ? `Uploaded on ${fmtDate(cvAt)}` : `On file: ${cv.filename}`) : "A PDF or Word file", href: "/me/profile", action: "Upload" },
-    { title: "Profile: location and field", done: profileDone, line: profileDone ? "Complete" : "Your country, headline and field", href: "/me/profile", action: "Complete" },
+    // Straight to the right part of the profile (they opened the top of Profile and had to scroll for it).
+    { title: "Resume", done: Boolean(cv), line: cv ? (cvAt ? `Uploaded on ${fmtDate(cvAt)}` : `On file: ${cv.filename}`) : "A PDF or Word file", href: "/me/profile#cv", action: "Upload" },
+    { title: "Profile: location and field", done: profileDone, line: profileDone ? "Complete" : "Your country, headline and field", href: "/me/profile#personal", action: "Complete" },
     { title: "Role questions", done: Boolean(app), line: app ? `Answered on ${fmtDate(app.createdAt)}` : open ? "Below, filled in from your profile" : "Not taking applications" },
   ];
   const chip = app ? (

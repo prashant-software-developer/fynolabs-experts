@@ -36,7 +36,7 @@ export function QuizForm({ lessonId, questions, passPercent, nextHref, nextLabel
   }
 
   return (
-    <form key={attempt} action={formAction} className="space-y-8">
+    <form key={attempt} action={formAction} className="space-y-8" data-in-place="">
       <input type="hidden" name="lessonId" value={lessonId} />
       {shown && !shown.ok ? <Notice tone="error">{shown.error}</Notice> : null}
       <ol className="space-y-8">

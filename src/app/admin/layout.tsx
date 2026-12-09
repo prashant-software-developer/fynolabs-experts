@@ -47,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-6 md:px-8 lg:py-9 has-[>[data-record-page]]:max-w-none has-[>[data-record-page]]:p-0!">{children}</main>
+        <main data-frame="admin" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-6 md:px-8 lg:py-9 has-[>[data-record-page]]:max-w-none has-[>[data-record-page]]:p-0!">{children}</main>
       </div>
       <CommandPalette access={access} />
     </div>

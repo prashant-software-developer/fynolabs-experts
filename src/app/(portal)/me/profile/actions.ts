@@ -42,11 +42,12 @@ export async function saveProfileSection(fd: FormData) {
   back(def.tab, anchor, res);
 }
 
-export type SectionFormState = { error?: string; n?: number };
+export type SectionFormState = { error?: string; ok?: string; n?: number };
 
 /**
- * The same save for forms that keep what was typed (SectionForm): a problem comes back to the form
- * with the fields as they were; a good save goes back to the section with its message.
+ * The same save for forms that keep what was typed (SectionForm). It answers in place (9 Dec 2026
+ * audit): no redirect, so the page doesn't blank out behind the loader or jump back to the top; the
+ * page's data refreshes (revalidatePath) and the form shows the result where the person is.
  */
 export async function saveProfileSectionKeep(_prev: SectionFormState, fd: FormData): Promise<SectionFormState> {
   const section = String(fd.get("section") ?? "") as keyof typeof SECTIONS;
@@ -56,9 +57,27 @@ export async function saveProfileSectionKeep(_prev: SectionFormState, fd: FormDa
   const res = await def.run(await getDb(), id, fd);
   if (!res.ok) return { error: res.error, n: Date.now() };
   revalidatePath("/me", "layout");
-  back(def.tab, section === "item" ? String(fd.get("list") ?? "resume") : section, res);
+  return { ok: res.message, n: Date.now() };
 }
 
+/**
+ * Profile → Resume → CV, in place (9 Dec 2026, Prashant: "bug in profile when new resume upload"):
+ * the upload used to redirect, so the whole page went blank behind the loader and came back at the
+ * top, with the "CV uploaded" message far below, out of sight. Now the CV card refreshes where it is
+ * and the answer shows beside the upload box.
+ */
+export async function uploadMyCvKeep(_prev: SectionFormState, fd: FormData): Promise<SectionFormState> {
+  const id = await me();
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a file first.", n: Date.now() };
+  const problem = checkCvUpload(file);
+  if (problem) return { error: problem, n: Date.now() };
+  await uploadOwnCv(await getDb(), id, { filename: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) });
+  revalidatePath("/me", "layout");
+  return { ok: `${file.name} uploaded. It's now the CV we use.`, n: Date.now() };
+}
+
+/** The same upload for browsers without JavaScript (a plain form post that comes back to the section). */
 export async function uploadMyCvFromProfile(fd: FormData) {
   const id = await me();
   const file = fd.get("file");

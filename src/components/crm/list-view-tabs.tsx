@@ -6,6 +6,7 @@ import { Plus, Users } from "@/components/icons";
 import { Checkbox, Input } from "@/components/ui/field";
 import { Popover, SubmitButton } from "@/components/ui/client";
 import { cn } from "@/components/ui/cn";
+import { ScrollFade } from "@/components/ui/scroll-fade";
 import { CountPill } from "@/components/ui/tabs";
 
 type Action = (fd: FormData) => Promise<void>;
@@ -72,10 +73,11 @@ export function ListViewTabs({
   );
   return (
     <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border", inset ? "px-4 sm:px-6" : "mb-6")}>
-      <nav aria-label="Views" className="-mb-px flex min-w-0 gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Views" className="relative -mb-px flex min-w-0 gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {builtIns.map(tab)}
         {views.length ? <span className="my-3 w-px shrink-0 bg-border" aria-hidden /> : null}
         {views.map(tab)}
+        <ScrollFade center />
       </nav>
       <Popover className="relative">
         <summary className="inline-flex h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">

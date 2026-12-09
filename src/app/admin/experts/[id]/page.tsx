@@ -47,7 +47,7 @@ import { AutoSubmitSelect, SubmitButton } from "@/components/ui/client";
 import { cn } from "@/components/ui/cn";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState, FlashFromParams, Notice } from "@/components/ui/feedback";
-import { FileDrop } from "@/components/ui/file-drop";
+import { FileForm } from "@/components/ui/file-form";
 import { Field, FieldRow, Input, Select, Textarea, Checkbox } from "@/components/ui/field";
 import { DefinitionList, PageHeader, Section, Stack } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
@@ -57,7 +57,7 @@ import { FieldGroup, FieldSearch } from "@/components/record/client";
 import { GroupExtra, Prop, RecordCenter, RecordFields, RecordIdentity, RecordLayout, SideBlock, SideCounts, SideItem, quickAction } from "@/components/record/panels";
 import { MapBadge, SectionBlocked, StageBar } from "@/components/talent/bits";
 import { StageForm } from "@/components/talent/client";
-import { addSelectedToRequirement, appendNote, deleteExpert, recordConsent, uploadCv } from "../actions";
+import { addSelectedToRequirement, appendNote, deleteExpert, recordConsent, uploadCvKeep } from "../actions";
 import { addExpertNote, addExpertsToJob, changeDocumentStatus, movePipelineStage, saveOutreach, savePipeline, setBulkEmail } from "../talent-actions";
 import { changeReferralOutcome } from "../../send-referrals/actions";
 
@@ -266,10 +266,8 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
           )}
           {can(user.role, "experts.cv_upload") ? (
             <GroupExtra>
-              <form action={uploadCv}>
-                <input type="hidden" name="id" value={e.id} />
-                <FileDrop name="file" accept=".pdf,.doc,.docx,.txt,.rtf" label="Upload CV" hint="PDF or Word, up to 4 MB." submitLabel="Upload CV" />
-              </form>
+              {/* In place: the CV list above refreshes and the answer shows under the box (no reload). */}
+              <FileForm action={uploadCvKeep} hidden={{ id: e.id }} accept=".pdf,.doc,.docx,.txt,.rtf" label="Upload CV" hint="PDF or Word, up to 4 MB." submitLabel="Upload CV" />
             </GroupExtra>
           ) : null}
         </FieldGroup>

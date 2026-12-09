@@ -98,6 +98,17 @@ Write down anything that looks off (a screenshot and the page name is enough) an
 
 To look at these screens without the real database, use the smoke test above (`HUB_TEST_DB=pglite`, never in production).
 
+### After the site audit (9 Dec 2026)
+
+| Page | Try this |
+|---|---|
+| Profile (expert) | Scroll to CV and upload a new file: the page stays where it is and "… uploaded" shows under the box. Save Personal info at the bottom: "Saved" shows by the button, no blank flash. Add an education entry, then remove it: it asks first. |
+| One expert (admin) | Upload a CV on the Profile panel: it stays in place and says "uploaded and set as current". |
+| Experts (admin) | More filters opens under the search bar and closes when you click outside; tick a row, open More in the bulk bar near the right edge: the menu stays on screen. |
+| Any wide table or tab row | Make the window narrow: the cut-off side fades, and the current tab slides into view. |
+| Learn | Mark a lesson as done: the page comes back at the lesson, not the top. |
+| Phone width | An offer's "Review and sign" sits under the text; the CV box shows its whole hint. |
+
 ## The automated tests
 
 `npm test` runs everything on PGlite (a real Postgres inside Node), nothing on the network. The FynoLabs part: `tests/hub-sync-edge.test.ts` runs the edge function's logic (`tests/edge/hub-sync-logic.ts`, checked to be the same file as the main site's `supabase/functions/hub-sync/logic.ts`) against a copy of the FynoLabs schema (`tests/fixtures/fynolabs-schema.ts`, the live column lists of 23 Nov 2026) with fictional data; `tests/fynolabs-sync.test.ts` folds it into the hub after an Engine copy (one person in both, FynoLabs wins over Engine, hub edits kept, pipelines, companies, everything else, money, a second and third run, delete on request); `tests/fynolabs-runner.test.ts` runs `npm run sync:fynolabs`'s runner against a fake edge function over HTTP (dry run, real run, cursors, errors, the token never printed); `tests/pipeline.test.ts` checks that new public applications and sign-ups get a pipeline and a timeline. The CRM screens: `tests/crm-logic.test.ts` (India-time dates, due dates, stage order and lanes, filters, the project funnel, analytics series, per-section access) and `tests/crm-actions.test.ts` (every server action as each role on the fixtures in `tests/fixtures/crm-data.ts`: stage changes logged, contacts, calendar and mark done, platforms, projects and money-only fee rules, messages and drafts, my work, settings, viewer masking). The talent and outreach screens: `tests/talent.test.ts` (stage changes and the timeline, reject reasons, inbound, campaign recipients, referrals and consent, groups, fees, radar), `tests/talent-actions.test.ts` (the server actions as each role: viewers read-only, money, per-section access) and `tests/talent-rules.test.ts` (the pure rules).

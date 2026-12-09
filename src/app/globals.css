@@ -341,6 +341,21 @@
   }
 }
 
+/* Sideways scrollers (wide tables, long tab rows): the side with more behind it fades out, so a cut-off
+   column or tab reads as "scroll for more". The attributes come from ScrollFade (components/ui). */
+[data-fade-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+[data-fade-left] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+[data-fade-left][data-fade-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+
 /* Admin type: page titles (28px, 24px on phones), big figures on stat tiles, and the quiet label above a value. */
 @utility page-title {
   font-size: clamp(1.5rem, 1.3rem + 0.6vw, 1.75rem);
@@ -473,6 +488,26 @@
 }
 .loader-pulse {
   animation: loader-pulse 1.6s ease-in-out infinite;
+}
+/* A form that redirects back to its own page (most saves) leaves the page area empty for a moment while
+   the page comes back: Next doesn't show loading.tsx then, so it flashed blank (9 Dec 2026 audit).
+   The loader's pulsing mark fills that moment, in the same place as the loader (PageLoader frames). */
+main[data-frame]:not(:has(*))::after {
+  content: "";
+  position: fixed;
+  inset: 3.5rem 0 0 0;
+  background: url("/brand/fynolabs-mark.svg") center / 40px 40px no-repeat;
+  animation: loader-pulse 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  main[data-frame="admin"]:not(:has(*))::after {
+    left: 15rem;
+  }
+  main[data-frame="portal"]:not(:has(*))::after {
+    top: 0;
+    left: 96px;
+  }
 }
 .loader-step {
   animation: loader-step 3.6s linear infinite both;

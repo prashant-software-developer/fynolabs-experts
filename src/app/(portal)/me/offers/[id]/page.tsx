@@ -22,16 +22,17 @@ const ago = (d: Date) => {
 /** One line of the checklist: green with a tick when done, plain with its button when it's still to do. */
 function Check1({ done, title, line, href, cta }: { done: boolean; title: string; line?: string; href?: string; cta?: string }) {
   return (
-    <li className={cn("flex flex-wrap items-center gap-4 rounded-lg border px-5 py-4", done ? "border-success/30 bg-success-soft" : "border-border bg-card")}>
+    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border px-5 py-4", done ? "border-success/30 bg-success-soft" : "border-border bg-card")}>
       <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full border-2", done ? "border-success text-success" : "border-dashed border-border")} aria-hidden>
         {done ? <Check className="h-3.5 w-3.5" weight="bold" /> : null}
       </span>
-      <span className="min-w-0 flex-1">
+      {/* grow + basis-48: on a phone the button drops under the text instead of squeezing it to a few words a line. */}
+      <span className="min-w-0 grow basis-48">
         <span className="block text-[15px] text-foreground">{title}</span>
         {line ? <span className="block text-sm text-muted-foreground">{line}</span> : null}
       </span>
       {!done && href ? (
-        <Link href={href} className={buttonClass("primary", "sm")}>
+        <Link href={href} className={buttonClass("primary", "sm", "max-sm:ml-10")}>
           {cta ?? "Open"}
         </Link>
       ) : null}
@@ -92,7 +93,8 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-light tracking-tight text-foreground">{offer.title}</h1>
-        <div className="text-right">
+        {/* Under the title on phones, so it reads from the left like the rest (it sat half-right on its own line). */}
+        <div className="sm:text-right">
           <p className="text-[15px] text-foreground">{isProject ? "Active project" : accepted ? "Offer accepted" : "Offer"}</p>
           <p className="text-sm text-muted-foreground">
             {isProject ? "Started" : "Received"} {ago(offer.stageChangedAt)}
@@ -102,13 +104,16 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
 
       <section className="space-y-3" aria-label="Checklist">
         <ol className="space-y-3">
-          <Check1
-            done={!ndaToSign}
-            title={ndaToSign ? `Sign the ${ndaToSign.title}` : "NDA signed"}
-            line={ndaToSign ? "The one NDA for all our work. Everything else is made under it." : ndaSigned?.signedAt ? `Signed ${istDay(ndaSigned.signedAt)}` : undefined}
-            href={ndaToSign ? `/me/documents/${ndaToSign.ref}` : undefined}
-            cta={ndaToSign?.replaces ? "Sign new version" : "Review and sign"}
-          />
+          {/* Only when there is an NDA to sign or one signed: with none at all it used to say "NDA signed". */}
+          {ndaToSign || ndaSigned ? (
+            <Check1
+              done={!ndaToSign}
+              title={ndaToSign ? `Sign the ${ndaToSign.title}` : "NDA signed"}
+              line={ndaToSign ? "The one NDA for all our work. Everything else is made under it." : ndaSigned?.signedAt ? `Signed ${istDay(ndaSigned.signedAt)}` : undefined}
+              href={ndaToSign ? `/me/documents/${ndaToSign.ref}` : undefined}
+              cta={ndaToSign?.replaces ? "Sign new version" : "Review and sign"}
+            />
+          ) : null}
           {projectSigned.map((d) => (
             <Check1 key={d.ref} done title={`${d.title} signed`} line={d.signedAt ? `Signed ${istDay(d.signedAt)}` : undefined} />
           ))}

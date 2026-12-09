@@ -208,7 +208,18 @@ export async function ownApplications(db: DB, expertId: string) {
     .leftJoin(projects, eq(projects.id, jobs.projectId))
     .where(eq(applications.expertId, expertId))
     .orderBy(desc(applications.createdAt));
-  return rows.map((r) => ({ ...r, statusLabel: APPLICATION_STATUS_FOR_EXPERT[r.status as ApplicationStatus] ?? "Received", linkable: r.visibility !== "internal" && r.jobStatus !== "draft" }));
+  return rows.map((r) => ({ ...r, statusLabel: expertStatusLabel(r.stage, r.status), linkable: r.visibility !== "internal" && r.jobStatus !== "draft" }));
+}
+
+/**
+ * What the expert reads for an application. The stage says more than the status once the work has
+ * started (9 Dec 2026 audit: a role they were already working on still read "Applied · Selected").
+ * "Active" and "Ended" are the words Home's Projects tab uses for the same work.
+ */
+export function expertStatusLabel(stage: string | null | undefined, status: string): string {
+  if (stage === "active") return "Active";
+  if (stage === "ended") return "Ended";
+  return APPLICATION_STATUS_FOR_EXPERT[status as ApplicationStatus] ?? "Received";
 }
 
 /**
@@ -274,7 +285,7 @@ export async function toggleSaved(db: DB, expertId: string, slug: string): Promi
  */
 export async function ownApplication(db: DB, expertId: string, id: string) {
   const [r] = await db
-    .select({ id: applications.id, jobId: applications.jobId, status: applications.status, answers: applications.answers, createdAt: applications.createdAt, updatedAt: applications.updatedAt, title: jobs.title, slug: jobs.slug, jobStatus: jobs.status, visibility: jobs.visibility })
+    .select({ id: applications.id, jobId: applications.jobId, status: applications.status, stage: applications.stage, answers: applications.answers, createdAt: applications.createdAt, updatedAt: applications.updatedAt, title: jobs.title, slug: jobs.slug, jobStatus: jobs.status, visibility: jobs.visibility })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .where(and(eq(applications.id, id), eq(applications.expertId, expertId)));
@@ -291,7 +302,8 @@ export async function ownApplication(db: DB, expertId: string, id: string) {
     id: r.id,
     title: r.title,
     status,
-    statusLabel: APPLICATION_STATUS_FOR_EXPERT[status] ?? "Received",
+    stage: r.stage,
+    statusLabel: expertStatusLabel(r.stage, status),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     roleOpen: r.jobStatus === "open" || r.jobStatus === "paused",

@@ -27,7 +27,7 @@ import { ViewSwitch } from "@/components/crm/segments";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Chips, StatusBadge } from "@/components/ui/badge";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
-import { AutoSubmitSelect, SelectAll } from "@/components/ui/client";
+import { AutoSubmitSelect, Popover, SelectAll } from "@/components/ui/client";
 import { BulkApply, BulkBar, BulkMenu } from "@/components/ui/bulk-bar";
 import { ListViewTabs } from "@/components/crm/list-view-tabs";
 import { addExpertToView } from "./actions";
@@ -200,12 +200,15 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
           <FilterSelect name="domain" defaultValue={f.domain} options={[...new Set([...DOMAINS, ...values.domains])]} placeholder="Any domain" label="Domain" />
           <FilterSelect name="availability" defaultValue={f.availability} options={opts(AVAILABILITY)} placeholder="Any availability" label="Availability" />
           <FilterSelect name="owner" defaultValue={f.owner} options={[{ value: "me", label: "Mine" }, ...owners.map((o) => ({ value: o.id, label: o.name })), { value: "none", label: "No owner" }]} placeholder="Any owner" label="Owner" />
-          <details className="group relative">
+          {/* The panel opens under the whole toolbar, from its left edge (9 Dec 2026 audit: anchored to the
+              button's right edge it ran off the left of the screen, under the sidebar, when the button
+              wrapped to the start of a line). Phones: a sheet across the screen. */}
+          <Popover className="group static">
             <summary className={cn(buttonClass("secondary", "md"), "cursor-pointer list-none [&::-webkit-details-marker]:hidden", moreCount > 0 && "border-foreground/30")}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden /> More filters
               {moreCount ? <CountPill value={moreCount} active /> : null}
             </summary>
-            <div className="z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-popover p-5 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:right-0 sm:w-[min(48rem,calc(100vw-4rem))]">
+            <div className="z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-popover p-5 shadow-raised max-sm:fixed max-sm:inset-x-4 max-sm:top-20 sm:absolute sm:top-full sm:left-6 sm:w-[min(48rem,calc(100%-3rem))]">
               <p className="mb-3 text-sm font-medium text-foreground">More filters</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Input name="skills" defaultValue={f.skills.join(", ")} placeholder="Skills (all of)" aria-label="Skills" />
@@ -231,7 +234,7 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
                 ) : null}
               </div>
             </div>
-          </details>
+          </Popover>
         </Toolbar>
 
         {/* The bulk form has no children: its controls point at it with form="bulk", so the board's own forms never nest. */}

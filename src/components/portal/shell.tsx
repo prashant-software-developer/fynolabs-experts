@@ -38,7 +38,7 @@ export function PortalShell({
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <PortalMobileBar name={name} email={email} avatarUrl={avatarUrl} attention={attention} homeUrgent={homeUrgent} notifications={notifications} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-16 sm:px-8 lg:px-14 lg:pt-10">{children}</main>
+        <main data-frame="portal" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-16 sm:px-8 lg:px-14 lg:pt-10">{children}</main>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import { ScrollFade } from "./scroll-fade";
 
 /**
  * A row of pill links for a second level of choice inside a page (saved views, applicant status,
@@ -31,7 +32,8 @@ export function PillNav({ items, label, className }: { items: { href: string; la
 /** Link tabs under the page header: 14px labels in sentence case, a count pill, a dark line under the open one. */
 export function Tabs({ tabs, className }: { tabs: { href: string; label: string; active: boolean; count?: number }[]; className?: string }) {
   return (
-    <nav className={cn("mb-6 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)} aria-label="Sections">
+    // A long row scrolls sideways; its cut-off end fades and the open tab slides into view (ScrollFade).
+    <nav className={cn("relative mb-6 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)} aria-label="Sections">
       {tabs.map((t) => (
         <Link
           key={t.href}
@@ -46,6 +48,7 @@ export function Tabs({ tabs, className }: { tabs: { href: string; label: string;
           {t.count != null ? <CountPill value={t.count} active={t.active} /> : null}
         </Link>
       ))}
+      <ScrollFade center />
     </nav>
   );
 }

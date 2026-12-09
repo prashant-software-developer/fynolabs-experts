@@ -490,7 +490,7 @@ describe("the Learn actions", () => {
     const ravi = await expertNamed("Ravi Newcomer");
     const [pbVideo, , pbQuiz] = await lessonsOf("paperbench-from-zero");
     session.expertId = lee;
-    expect(await landing(markLessonDone(form({ lessonId: pbVideo.id, expertId: ravi, back: "/me/learn/paperbench-from-zero" })))).toBe(`/me/learn/paperbench-from-zero?lesson=${pbVideo.id}#lesson`);
+    expect(await landing(markLessonDone(form({ lessonId: pbVideo.id, expertId: ravi, back: "/me/learn/paperbench-from-zero" })))).toBe(`/me/learn/paperbench-from-zero?lesson=${pbVideo.id}&done=1#lesson`);
     expect(await db.$count(lessonProgress, and(eq(lessonProgress.expertId, lee), eq(lessonProgress.lessonId, pbVideo.id)))).toBe(1);
     expect(await db.$count(lessonProgress, eq(lessonProgress.expertId, ravi))).toBe(0);
     expect(await landing(markLessonDone(form({ lessonId: pbQuiz.id, back: "/me/learn/paperbench-from-zero" })))).toBe("/me/learn/paperbench-from-zero?error=Pass%20the%20quiz%20to%20finish%20this%20lesson.");

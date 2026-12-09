@@ -2,10 +2,9 @@
 // checkbox, no JavaScript) and the editable lists (education, experience, projects, certifications).
 import type { ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "@/components/icons";
-import { saveProfileSection } from "@/app/(portal)/me/profile/actions";
 import { PortalCard } from "@/components/portal/page";
 import { Notice } from "@/components/ui/feedback";
-import { SubmitButton } from "@/components/ui/client";
+import { RevealOnMount } from "@/components/ui/reveal";
 import { FormSubmit, SectionForm } from "./section-form";
 import { cn } from "@/components/ui/cn";
 
@@ -23,6 +22,7 @@ export function ProfileSection({ id, title, description, flash, children, aside 
         </div>
         {aside}
       </div>
+      {mine && (flash?.error || flash?.ok) ? <RevealOnMount /> : null}
       {mine && flash?.error ? <Notice tone="error" className="mb-5">{flash.error}</Notice> : null}
       {mine && flash?.ok ? <Notice tone="success" className="mb-5">{flash.ok}</Notice> : null}
       {children}
@@ -86,15 +86,16 @@ export function ItemList<T>({ list, items, addLabel, emptyText, render, fields }
             <li key={`${i}:${JSON.stringify(item)}`} className="px-4 py-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">{render(item)}</div>
-                <form action={saveProfileSection}>
+                {/* In place, like the other profile forms: the entry goes and the page stays where it is. */}
+                <SectionForm>
                   <input type="hidden" name="section" value="item" />
                   <input type="hidden" name="list" value={list} />
                   <input type="hidden" name="index" value={i} />
                   <input type="hidden" name="remove" value="1" />
-                  <SubmitButton size="sm" variant="ghost" pendingText="Removing…" aria-label="Remove" confirm="Remove this entry?">
+                  <FormSubmit size="sm" variant="ghost" pendingText="Removing…" aria-label="Remove" confirm="Remove this entry?">
                     <Trash2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Remove</span>
-                  </SubmitButton>
-                </form>
+                  </FormSubmit>
+                </SectionForm>
               </div>
               <details className="group mt-2">
                 <summary className={cn("inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden")}>

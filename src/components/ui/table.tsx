@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { cn } from "./cn";
+import { ScrollFade } from "./scroll-fade";
 
 /**
  * List table: a quiet header row (13px, sentence case) on the canvas tint, 56px rows divided by
@@ -21,6 +22,8 @@ export function Table({ children, className, sticky, dense }: { children: ReactN
       )}
     >
       <table className="w-full border-collapse text-left text-sm">{children}</table>
+      {/* Wider than its box: the cut-off side fades, so it reads as "scroll for more", not as broken. */}
+      <ScrollFade />
     </div>
   );
 }

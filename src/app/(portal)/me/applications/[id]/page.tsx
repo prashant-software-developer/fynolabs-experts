@@ -29,6 +29,10 @@ const NEXT: Record<string, string> = {
   hired: "You've been selected. Check Home and Documents for your next steps.",
   rejected: "Not selected this time. Your profile stays with us for other roles that fit.",
   withdrawn: "You withdrew this application.",
+  // By stage, once the work has started or finished (9 Dec 2026 audit: the header said the work had
+  // started while the steps still stopped at Selected).
+  active: "You're working on this project. Its details and documents are under Projects on Home.",
+  ended: "This project has ended. Thank you for your work; your profile stays with us for new roles.",
 };
 
 function BackToApplications() {
@@ -60,15 +64,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         />
       </>
     );
-  const ended = a.status === "rejected" || a.status === "withdrawn";
+  // Started or finished: every step is done and one more row says so.
+  const working = a.stage === "active";
+  const finished = a.stage === "ended";
+  const past = working || finished;
+  const ended = !past && (a.status === "rejected" || a.status === "withdrawn");
   const at = STEPS.findIndex((s) => s.key === a.status);
+  const next = working ? NEXT.active : finished ? NEXT.ended : (NEXT[a.status] ?? NEXT.new);
   return (
     <>
       <BackToApplications />
       <PortalHeader
         title={a.title}
         subtitle={`Applied ${fmtDate(a.createdAt)}${a.updatedAt && a.updatedAt.getTime() - a.createdAt.getTime() > 60_000 ? ` · updated ${fmtDate(a.updatedAt)}` : ""}`}
-        aside={<Badge tone={a.status === "hired" ? "success" : ended ? "muted" : "neutral"}>{a.statusLabel}</Badge>}
+        aside={<Badge tone={finished || ended ? "muted" : a.status === "hired" || working ? "success" : "neutral"}>{a.statusLabel}</Badge>}
         action={
           a.roleHref ? (
             <Link href={a.roleHref} className={buttonClass("secondary", "sm")}>
@@ -86,8 +95,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           <PortalCard className="p-5 sm:p-6">
             <ol className="space-y-4">
               {(ended ? STEPS.slice(0, 1) : STEPS).map((s, i) => {
-                const done = ended || i < at;
-                const current = !ended && i === at;
+                const done = ended || past || i < at;
+                const current = !ended && !past && i === at;
                 return (
                   <li key={s.key} className="flex items-center gap-3">
                     <span
@@ -114,8 +123,25 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                   <span className="text-sm font-medium text-foreground">{a.statusLabel}</span>
                 </li>
               ) : null}
+              {past ? (
+                <li className="flex items-center gap-3">
+                  <span
+                    className={cn(
+                      "tabular grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px]",
+                      working ? "border-primary bg-background text-primary ring-4 ring-primary/15" : "border-border text-muted-foreground",
+                    )}
+                    aria-hidden
+                  >
+                    {working ? STEPS.length + 1 : "–"}
+                  </span>
+                  <span className="text-sm font-medium text-foreground">
+                    {working ? "Work started" : "Ended"}
+                    {working ? <span className="sr-only"> (current)</span> : null}
+                  </span>
+                </li>
+              ) : null}
             </ol>
-            <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">{NEXT[a.status] ?? NEXT.new}</p>
+            <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">{next}</p>
           </PortalCard>
         </section>
 

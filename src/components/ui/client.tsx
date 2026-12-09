@@ -166,10 +166,29 @@ export function Popover({ className, children }: { className?: string; children:
       const el = ref.current;
       if (el?.open && e.target instanceof Node && el.contains(e.target)) window.setTimeout(() => (el.open = false), 0);
     };
+    // Keep an opened panel on screen (9 Dec 2026 audit: the bulk bar's "More" opened past the right edge
+    // of the window; panels anchored to a button near an edge ran off it). Phones use a fixed sheet.
+    const fit = () => {
+      const el = ref.current;
+      const panel = el ? ([...el.children].find((c) => c.tagName !== "SUMMARY") as HTMLElement | undefined) : undefined;
+      if (!el || !panel) return;
+      panel.style.translate = "";
+      if (!el.open || getComputedStyle(panel).position !== "absolute") return;
+      const r = panel.getBoundingClientRect();
+      const w = document.documentElement.clientWidth;
+      let dx = r.right > w - 8 ? w - 8 - r.right : 0;
+      if (r.left + dx < 8) dx = 8 - r.left;
+      if (dx) panel.style.translate = `${Math.round(dx)}px 0`;
+    };
+    const details = ref.current;
+    details?.addEventListener("toggle", fit);
+    window.addEventListener("resize", fit);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     document.addEventListener("submit", onSubmit);
     return () => {
+      details?.removeEventListener("toggle", fit);
+      window.removeEventListener("resize", fit);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("submit", onSubmit);

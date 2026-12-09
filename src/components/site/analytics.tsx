@@ -126,10 +126,13 @@ export function CookieChoiceButton() {
   return (
     <span>
       {choice === "granted" ? "You allowed analytics cookies. " : choice === "denied" ? "You said no to analytics cookies. " : ""}
-      <button type="button" onClick={() => setConsent(null)} className="text-foreground underline underline-offset-4">
-        Change your choice
-      </button>
-      .
+      {/* Kept together: the full stop wrapped onto a line of its own after the button. */}
+      <span className="whitespace-nowrap">
+        <button type="button" onClick={() => setConsent(null)} className="text-foreground underline underline-offset-4">
+          Change your choice
+        </button>
+        .
+      </span>
     </span>
   );
 }
