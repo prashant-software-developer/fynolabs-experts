@@ -31,6 +31,7 @@ export const PROJECT_LABELS: Record<string, { label: string; description: string
   P101: { label: "P101 · PDF QA", description: "PDF Annotation QA Reviewer" },
   P102: { label: "P102 · Customer Service (US)", description: "Customer Service Agent, US English voice" },
   P103: { label: "P103 · PhD Evaluators (coding)", description: "PhD Domain Evaluators, coding" },
+  P104: { label: "P104 · Multilingual Transcription", description: "Multilingual Transcription Reviewer" },
 };
 /** Project roles are named like P101. */
 const PROJECT_ROLE = /^P\d{3}$/i;

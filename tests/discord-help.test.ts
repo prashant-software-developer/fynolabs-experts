@@ -24,6 +24,7 @@ const ROLES: GuildRole[] = [
   { id: "p1", name: "P101" },
   { id: "p2", name: "P102" },
   { id: "p4", name: "P104" },
+  { id: "p9", name: "P199" },
 ];
 
 /** An older form (before the picker): fields in action rows, no project. */
@@ -89,9 +90,10 @@ describe("/help", () => {
   it("lists only the member's own projects; none → General; the Core Team sees them all", () => {
     expect(helpProjects(["r1", "p1"], ROLES)).toEqual([{ value: "P101", label: "P101 · PDF QA", description: "PDF Annotation QA Reviewer" }]);
     expect(helpProjects(["r1"], ROLES).map((p) => p.value)).toEqual(["general"]);
-    expect(helpProjects(["r9"], ROLES).map((p) => p.value)).toEqual(["P101", "P102", "P104", "general"]);
+    expect(helpProjects(["r9"], ROLES).map((p) => p.value)).toEqual(["P101", "P102", "P104", "P199", "general"]);
+    expect(helpProjects(["p4"], ROLES)).toEqual([{ value: "P104", label: "P104 · Multilingual Transcription", description: "Multilingual Transcription Reviewer" }]);
     // A project role with no label yet still works, shown as its code.
-    expect(helpProjects(["p4"], ROLES)).toEqual([{ value: "P104", label: "P104" }]);
+    expect(helpProjects(["p9"], ROLES)).toEqual([{ value: "P199", label: "P199" }]);
   });
 
   it("opens the form with the member's projects, and with General when Discord can't be read", async () => {

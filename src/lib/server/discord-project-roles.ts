@@ -18,6 +18,9 @@ type Env = Record<string, string | undefined>;
 /** Project code in the hub → the Discord role that opens its channels. New project: add a line. */
 export const PROJECT_ROLES: Record<string, string> = {
   PDFQA: "P101",
+  // Multilingual Transcription Reviewer (9 Dec 2026): set up like P101, nobody has it yet; it comes
+  // with signing the MT documents (or an MT application at signed/active).
+  MTREV: "P104",
 };
 
 export type RoleApi = {
