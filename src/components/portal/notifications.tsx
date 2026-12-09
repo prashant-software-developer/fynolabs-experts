@@ -4,7 +4,7 @@
 // to other devices); the dots stay on this opening so they can still see what was new.
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Bell, BriefcaseBusiness, FileSignature, Mail, Send, Sparkle, Wallet, X, type LucideIcon } from "@/components/icons";
+import { Bell, BriefcaseBusiness, FileSignature, Mail, Send, Wallet, X, type LucideIcon } from "@/components/icons";
 import { markMyNotificationsSeen } from "@/app/(portal)/me/actions";
 import { cn } from "@/components/ui/cn";
 import type { NotificationKind, PortalNotification } from "@/lib/server/portal-notifications";
@@ -15,7 +15,8 @@ const KIND_ICON: Record<NotificationKind, { icon: LucideIcon; tile: string }> = 
   invite: { icon: Mail, tile: "bg-info-soft text-info" },
   document: { icon: FileSignature, tile: "bg-warning-soft text-warning" },
   payment: { icon: Wallet, tile: "bg-success-soft text-success" },
-  job: { icon: Sparkle, tile: "bg-secondary text-foreground/70" },
+  // A new role: the briefcase, as on the job cards (9 Dec 2026, Prashant: no sparkle icons).
+  job: { icon: BriefcaseBusiness, tile: "bg-secondary text-foreground/70" },
 };
 
 /** "Just now", "5m", "3h", "Yesterday", "4 days ago", then the date. */

@@ -4,9 +4,11 @@ import { ArrowRight, Search } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { one, type SearchParams } from "@/lib/filters";
 import { toPublicJob } from "@/lib/jobs-public";
-import { listPublicJobs, publicDomains } from "@/lib/server/jobs";
+import { listPublicJobs } from "@/lib/server/jobs";
 import { siteName, siteUrl } from "@/lib/site";
-import { JobRow } from "@/components/jobs/job-row";
+import { FieldChips } from "@/components/jobs/field-chips";
+import { JobCard, JobCardList } from "@/components/jobs/job-card";
+import { fieldCounts, inField } from "@/components/jobs/job-card-info";
 import { JobsBoardArt } from "@/components/site/jobs-board-art";
 import { siteButton } from "@/components/site/site-button";
 import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
@@ -29,19 +31,32 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** The board's own address for a search and a field, so the filters keep each other. */
+function boardHref(q: string, field: string): string {
+  const p = new URLSearchParams();
+  if (q) p.set("q", q);
+  if (field) p.set("domain", field);
+  const s = p.toString();
+  return s ? `/?${s}` : "/";
+}
+
 /**
  * The public job board, laid out like the FynoLabs website's /jobs page: a hero with the field-to-board
- * drawing, then one row per open role, then "Four ways to stay in the loop". Guests and the team see it;
- * signed-in experts get the same roles inside the portal (/me/jobs, see src/lib/auth/account.ts).
+ * drawing, then the search, the field filters and one card per open role (the same card as everywhere
+ * else jobs are listed), then "Four ways to stay in the loop". Guests and the team see it; signed-in
+ * experts get the same roles inside the portal (/me/jobs, see src/lib/auth/account.ts).
  */
 export default async function JobBoardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const q = one(sp.q).slice(0, 100);
   const domain = one(sp.domain).slice(0, 60);
   const db = await getDb();
-  const [rows, domains] = await Promise.all([listPublicJobs(db, { q, domain }), publicDomains(db)]);
-  const jobs = rows.map(toPublicJob);
+  // The search first; the field is applied after it, so each filter shows how many roles it leaves.
+  const searched = (await listPublicJobs(db, { q })).map(toPublicJob);
+  const counts = fieldCounts(searched);
+  const jobs = inField(searched, domain);
   const filtered = Boolean(q || domain);
+  const now = Date.now();
   return (
     <div className="space-y-16 sm:space-y-20">
       <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
@@ -71,43 +86,42 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input name="q" defaultValue={q} placeholder="Search by role or skill, e.g. Rust, mathematics" className="control h-12 pl-10" />
           </label>
-          <select name="domain" defaultValue={domain} aria-label="Field" className="control h-12 sm:w-52">
-            <option value="">All fields</option>
-            {domains.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+          {domain ? <input type="hidden" name="domain" value={domain} /> : null}
           <button className={siteButton("secondary")}>Search</button>
         </form>
 
-        <div className="mt-10 flex items-baseline justify-between gap-4 border-b border-border pb-4">
+        <FieldChips className="mt-4" counts={counts} total={searched.length} active={domain} hrefFor={(f) => boardHref(q, f)} />
+
+        <div className="mt-8 mb-4 flex items-baseline justify-between gap-4">
           <h2 className="eyebrow text-muted-foreground">
             {jobs.length} open {jobs.length === 1 ? "role" : "roles"}
             {filtered ? " matching" : ""}
           </h2>
           {filtered ? (
             <Link href="/#roles" className="text-[13px] text-muted-foreground hover:text-foreground">
-              Clear search
+              Clear filters
             </Link>
-          ) : null}
+          ) : (
+            <span className="text-[13px] text-muted-foreground">Newest first</span>
+          )}
         </div>
         {jobs.length ? (
-          <ul>
+          <JobCardList label="Open roles">
             {jobs.map((j) => (
-              <JobRow key={j.slug} job={j} />
+              <li key={j.slug}>
+                <JobCard job={j} href={`/jobs/${j.slug}`} now={now} />
+              </li>
             ))}
-          </ul>
+          </JobCardList>
         ) : (
-          <div className="border-b border-border">
+          <div className="rounded-lg border border-border">
             <EmptyState
               size="page"
               title={filtered ? "No roles match that search" : "No open roles right now"}
-              description={filtered ? "Try another skill or field, or clear the search." : "New roles open often. Create a profile and we will invite you when one fits."}
+              description={filtered ? "Try another skill or field, or clear the filters." : "New roles open often. Create a profile and we will invite you when one fits."}
               action={
                 <Link href={filtered ? "/#roles" : "/join?mode=signup"} className={buttonClass("secondary", "sm")}>
-                  {filtered ? "Clear search" : "Create your profile"}
+                  {filtered ? "Clear filters" : "Create your profile"}
                 </Link>
               }
             />

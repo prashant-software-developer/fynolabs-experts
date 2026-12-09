@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Bookmark, Briefcase, Check, Info, MapPin, Pencil, Sparkle } from "@/components/icons";
+import { ArrowLeft, Bookmark, Briefcase, Check, Clock, Info, MapPin, Pencil } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { getAccount } from "@/lib/auth/session";
@@ -12,6 +12,9 @@ import { applicantFields, listPublicJobs } from "@/lib/server/jobs";
 import { ownApplications, ownCv, ownProfile, savedSlugs } from "@/lib/server/portal";
 import { jobForPage } from "@/lib/server/public-jobs";
 import { ApplyForm } from "@/components/jobs/apply-form";
+import { AppliedBadge } from "@/components/jobs/applied-badge";
+import { JobCard, JobCardList } from "@/components/jobs/job-card";
+import { isNewJob, postedLabel } from "@/components/jobs/job-card-info";
 import { JobPublicView } from "@/components/jobs/public-job";
 import { PortalEmpty } from "@/components/portal/page";
 import { Avatar } from "@/components/ui/avatar";
@@ -32,8 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // From a shared job link: sent with the application so we know where it came from.
 const TRACK_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "e"];
-const DAY = 86_400_000;
-const NEW_DAYS = 14;
 
 function BackToJobs() {
   return (
@@ -43,10 +44,6 @@ function BackToJobs() {
   );
 }
 
-const postedAgo = (iso: string) => {
-  const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY));
-  return d === 0 ? "Posted today" : d === 1 ? "Posted yesterday" : `Posted ${d} days ago`;
-};
 /** "AI data partner" → "For an AI data partner" (older labels end in "(via FynoLabs)", dropped here). */
 function forWhom(label: string): string {
   const who = label.replace(/\s*\(via FynoLabs\)\s*$/i, "").trim();
@@ -54,7 +51,6 @@ function forWhom(label: string): string {
   if (/^(a|an|the)\s/i.test(who)) return `For ${who}`;
   return `For ${/^[aeiou]/i.test(who) ? "an" : "a"} ${who}`;
 }
-const isNew = (iso: string) => Date.now() - new Date(iso).getTime() < NEW_DAYS * DAY;
 
 /** Why the form isn't there: the role closed, or applications are paused. */
 function NotTaking({ state }: { state: PublicState }) {
@@ -72,7 +68,7 @@ function NotTaking({ state }: { state: PublicState }) {
   );
 }
 
-/** Title, then what kind of role and where, with "New role" for the first two weeks. */
+/** Title, then what kind of role, where and when it was posted (a "New" badge for the first three days, as on the cards). */
 function JobHead({ job }: { job: PublicJob }) {
   return (
     <header className="space-y-4">
@@ -86,12 +82,15 @@ function JobHead({ job }: { job: PublicJob }) {
           <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden />
           {job.location || "Remote"}
         </li>
-        {isNew(job.postedAt) ? (
-          <li className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary">
-              <Sparkle className="h-3 w-3" weight="fill" aria-hidden />
-            </span>
-            New role
+        <li className="inline-flex items-center gap-1.5">
+          <Clock className="h-4 w-4 text-muted-foreground" aria-hidden />
+          {postedLabel(job.postedAt)}
+        </li>
+        {isNewJob(job.postedAt) ? (
+          <li>
+            <Badge tone="info" pill>
+              New
+            </Badge>
           </li>
         ) : null}
       </ul>
@@ -252,13 +251,14 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
     </Badge>
   ) : null;
 
-  // Similar roles: other open roles, the same field first.
-  const appliedSlugs = new Set(apps.map((a) => a.slug));
+  // Similar roles: other open roles, the same field first; the same cards as every other job list.
+  const appliedTo = new Map(apps.map((a) => [a.slug, a] as const));
   const similar = others
     .filter((o) => o.id !== job.id)
     .sort((a, b) => Number(b.domains.some((d) => job.domains.includes(d))) - Number(a.domains.some((d) => job.domains.includes(d))))
-    .slice(0, 4)
+    .slice(0, 3)
     .map(toPublicJob);
+  const now = Date.now();
 
   const name = profile?.fullName || ctx.account.email;
 
@@ -336,27 +336,16 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
               <h2 id="similar" className="text-xl font-light text-foreground">
                 Similar roles
               </h2>
-              <ul className="grid gap-4 sm:grid-cols-2">
-                {similar.map((o) => (
-                  <li key={o.slug}>
-                    <Link href={`/me/jobs/${o.slug}`} className="group flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="line-clamp-2 text-[15px] text-foreground">{o.title}</p>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-sm text-primary">
-                          {appliedSlugs.has(o.slug) ? "Applied" : "Apply"} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{[o.domains[0], o.employmentLabel].filter(Boolean).join(" · ")}</p>
-                      <p className="mt-auto inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                        {isNew(o.postedAt) ? (
-                          <Sparkle className="h-3.5 w-3.5 text-primary" weight="fill" aria-hidden />
-                        ) : null}
-                        {postedAgo(o.postedAt)}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <JobCardList label="Similar roles">
+                {similar.map((o) => {
+                  const a = appliedTo.get(o.slug);
+                  return (
+                    <li key={o.slug}>
+                      <JobCard job={o} href={`/me/jobs/${o.slug}`} now={now} status={a ? <AppliedBadge app={a} /> : undefined} cta={a ? "View" : "View role"} />
+                    </li>
+                  );
+                })}
+              </JobCardList>
             </section>
           ) : null}
         </div>

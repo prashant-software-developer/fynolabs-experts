@@ -67,6 +67,8 @@ export {
   SignOut as LogOut,
   Envelope as Mail,
   MapPin,
+  Clock,
+  Tag,
   Megaphone,
   List as Menu,
   ChatCircle as MessageCircle,

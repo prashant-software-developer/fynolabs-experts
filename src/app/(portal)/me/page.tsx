@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Bookmark, BriefcaseBusiness, CheckCircle2, ChevronDown, ChevronRight, FileSignature, Mail, Send } from "@/components/icons";
+import { AlertTriangle, Bookmark, BriefcaseBusiness, CheckCircle2, ChevronDown, ChevronRight, FileSignature, Send } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { one, type SearchParams } from "@/lib/filters";
@@ -10,6 +10,8 @@ import { bucketOf, ownApplications, savedSlugs } from "@/lib/server/portal";
 import { dueInfo, homeData, type HomeTask } from "@/lib/server/portal-home";
 import { ownDocuments } from "@/lib/server/portal-documents";
 import { rateText } from "@/lib/server/payouts";
+import { AppliedBadge } from "@/components/jobs/applied-badge";
+import { JobCard, JobCardList, type JobCardData } from "@/components/jobs/job-card";
 import { PortalCard, PortalEmpty, PortalHeader, PortalTabs } from "@/components/portal/page";
 import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
 import { Badge } from "@/components/ui/badge";
@@ -137,7 +139,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const pastApps = allApps.filter((a) => bucketOf(a) === "past");
   const openBySlug = new Map(open.map((j) => [j.slug, j]));
   const savedJobs = saved.map((sl) => openBySlug.get(sl)).filter((j): j is NonNullable<typeof j> => Boolean(j)).map(toPublicJob);
-  const appliedSlugs = new Set(allApps.map((a) => a.slug));
+  const appliedTo = new Map(allApps.map((a) => [a.slug, a] as const));
+  // Invitations as job cards too: the role's own details when it is on the board, else what the invite knows.
+  const inviteCards = h.invites.map((i) => {
+    const pub = openBySlug.get(i.slug);
+    const job: JobCardData = pub
+      ? toPublicJob(pub)
+      : { slug: i.slug, title: i.title, summary: null, location: null, employmentLabel: "", domains: [], skills: [], minYears: null, featured: false, closesOn: i.closesOn, postedAt: new Date(i.createdAt).toISOString() };
+    return { id: i.id, job, invitedAt: i.createdAt };
+  });
+  const now = Date.now();
   const projectCount = h.current.length + started.length;
   const raw = one(sp.tab) === "invitations" ? "applications" : one(sp.tab);
   const tab: Tab = (TABS as readonly string[]).includes(raw ?? "")
@@ -292,27 +303,23 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h3 id="invited" className="text-[15px] text-muted-foreground">
                 Invited to apply <span className="tabular">({h.invites.length})</span>
               </h3>
-              <PortalCard>
-                <ul className="divide-y divide-border">
-                  {h.invites.map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                      <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
-                        <Mail className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[16px] text-foreground sm:truncate">{i.title}</p>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
-                          Invited {fmtDate(i.createdAt)}
-                          {i.closesOn ? ` · Closes ${fmtDate(i.closesOn)}` : ""}
-                        </p>
-                      </div>
-                      <Link href={`/me/jobs/${i.slug}`} className={buttonClass("primary", "sm")}>
-                        View and apply
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </PortalCard>
+              <JobCardList label="Invited to apply">
+                {inviteCards.map((c) => (
+                  <li key={c.id}>
+                    <JobCard
+                      job={c.job}
+                      href={`/me/jobs/${c.job.slug}`}
+                      now={now}
+                      cta="View and apply"
+                      status={
+                        <Badge tone="info" pill>
+                          Invited {fmtDate(c.invitedAt)}
+                        </Badge>
+                      }
+                    />
+                  </li>
+                ))}
+              </JobCardList>
             </section>
           ) : null}
           {applied.length ? (
@@ -344,31 +351,32 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       {tab === "saved" ? (
         savedJobs.length ? (
-          <PortalCard>
-            <ul className="divide-y divide-border">
-              {savedJobs.map((j) => (
-                <li key={j.slug} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                  <span className={`${TILE} border border-border bg-secondary text-foreground/60`} aria-hidden>
-                    <Bookmark className="h-5 w-5" />
-                  </span>
-                  <Link href={`/me/jobs/${j.slug}`} className="group min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{j.title}</span>
-                    <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {[j.domains[0], j.employmentLabel, j.closesOn ? `Apply by ${fmtDate(j.closesOn)}` : null].filter(Boolean).join(" · ")}
-                    </span>
-                  </Link>
-                  {appliedSlugs.has(j.slug) ? <Badge tone="success">Applied</Badge> : null}
-                  <form action={toggleSavedRole}>
-                    <input type="hidden" name="slug" value={j.slug} />
-                    <input type="hidden" name="back" value="/me?tab=saved" />
-                    <SubmitButton size="sm" variant="ghost" pendingText="Removing…">
-                      Remove
-                    </SubmitButton>
-                  </form>
+          <JobCardList label="Saved roles">
+            {savedJobs.map((j) => {
+              const a = appliedTo.get(j.slug);
+              return (
+                <li key={j.slug}>
+                  <JobCard
+                    job={j}
+                    href={`/me/jobs/${j.slug}`}
+                    now={now}
+                    status={a ? <AppliedBadge app={a} /> : undefined}
+                    cta={a ? "View" : "View role"}
+                    action={
+                      <form action={toggleSavedRole}>
+                        <input type="hidden" name="slug" value={j.slug} />
+                        <input type="hidden" name="back" value="/me?tab=saved" />
+                        <SubmitButton size="sm" variant="ghost" pendingText="Removing…">
+                          <Bookmark className="h-4 w-4" weight="fill" aria-hidden />
+                          Remove from saved
+                        </SubmitButton>
+                      </form>
+                    }
+                  />
                 </li>
-              ))}
-            </ul>
-          </PortalCard>
+              );
+            })}
+          </JobCardList>
         ) : (
           <PortalEmpty
             title="Nothing saved yet"
