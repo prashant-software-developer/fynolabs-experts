@@ -1,7 +1,8 @@
 // Discord help desk (2 Dec 2026, Prashant: "in help, a user submits one query title, the thread holds
 // its description, and the Core Team is tagged to help them out").
 //   /help  → a short form (project + email + title + details) opens in Discord
-//   submit → the bot opens a public thread in #help named after the project and the title, posts the
+//   submit → the bot opens a thread in the project's own help channel (p101-help …; #help for General)
+//            named after the project and the title, posts the
 //            details with the member and @Core Team tagged, and replies (only to the member) with the link.
 // Members can't post in #help itself, only inside threads, so the channel stays a clean list of
 // questions. Works without Discord "Community" (no forum channel needed).
@@ -48,6 +49,7 @@ export const PROJECT_LABELS: Record<string, { label: string; description: string
   P102: { label: "P102 · Customer Service (US)", description: "Customer Service Agent, US English voice" },
   P103: { label: "P103 · PhD Evaluators (coding)", description: "PhD Domain Evaluators, coding" },
   P104: { label: "P104 · Multilingual Transcription", description: "Multilingual Transcription Reviewer" },
+  P105: { label: "P105 · STEM Question Writer", description: "STEM Expert Question Writer" },
 };
 /** Project roles are named like P101. */
 const PROJECT_ROLE = /^P\d{3}$/i;
@@ -269,6 +271,22 @@ async function teamChannelId(api: HelpApi, env: Env): Promise<string | null> {
   }
 }
 
+/** A project's own help channel (11 Dec 2026, Kamlesh: "help channel under each project", no cross-project mix-ups):
+ *  the text channel named like "p101-help". Anything else, or no such channel, uses #help. */
+export async function helpChannelFor(project: string | null, api: HelpApi, env: Env): Promise<string> {
+  const fallback = env.DISCORD_HELP_CHANNEL_ID || DEFAULT_HELP_CHANNEL;
+  if (!project || !PROJECT_ROLE.test(project)) return fallback;
+  try {
+    const res = await api("GET", `/guilds/${env.DISCORD_GUILD_ID}/channels`);
+    if (!res.ok) return fallback;
+    const channels = (await res.json()) as { id: string; name?: string; type?: number }[];
+    const want = `${project.toLowerCase()}-help`;
+    return channels.find((c) => c.type === 0 && (c.name ?? "").trim().toLowerCase() === want)?.id ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /** The form was sent: open the thread, post the details, tag the member and the Core Team, and give the team the email privately. Returns the reply text. */
 export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpApi; hub?: HelpHub } = {}): Promise<string> {
   const env = deps.env ?? process.env;
@@ -311,7 +329,7 @@ export async function submitHelp(i: Interaction, deps: { env?: Env; api?: HelpAp
   // Ask them to sign up only when we know of no profile at all (a verified member already has one).
   const askToJoin = Boolean(hub && email && !match && !verified);
 
-  const channel = env.DISCORD_HELP_CHANNEL_ID || DEFAULT_HELP_CHANNEL;
+  const channel = await helpChannelFor(onProject, api, env);
   const thread = await api("POST", `/channels/${channel}/threads`, { name: threadName(onProject ? `${onProject} · ${title}` : title), type: 11, auto_archive_duration: 10080, invitable: true });
   if (!thread.ok) return `We couldn't open your help thread (Discord answered ${thread.status}). Please message the Core Team directly.`;
   const { id: threadId } = (await thread.json()) as { id: string };

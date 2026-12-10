@@ -168,6 +168,21 @@ describe("/help", () => {
     expect(msg.body.allowed_mentions).toEqual({ users: ["u1"], roles: ["r9"] });
   });
 
+  it("opens a project question in that project's own help channel, and General in #help", async () => {
+    const calls: { method: string; path: string; body?: any }[] = [];
+    const api: HelpApi = async (method, path, body) => {
+      calls.push({ method, path, body });
+      const json = async () => (path.endsWith("/roles") ? ROLES : path.endsWith("/channels") ? [...CHANNELS, { id: "p101h", name: "p101-help", type: 0 }] : { id: "th1" });
+      return { ok: true, status: 200, json };
+    };
+    await submitHelp(labelled("P101", "No SME Careers login yet", "I signed all three documents yesterday but no email arrived."), { env: ENV, api });
+    expect(calls.some((c) => c.path === "/channels/p101h/threads")).toBe(true);
+    expect(calls.some((c) => c.path === "/channels/help1/threads")).toBe(false);
+    calls.length = 0;
+    await submitHelp(labelled("general", "Where do I verify?", "I joined today and only see the verify channel.", ["r1"]), { env: ENV, api });
+    expect(calls.some((c) => c.path === "/channels/help1/threads")).toBe(true);
+  });
+
   it("gives the email to the team in #team, never in the public thread", async () => {
     const { api, calls } = fakeApi();
     const { hub, logs } = fakeHub({ verified: { email: "asha@example.com", expertId: "e1" }, experts: { "asha@example.com": "e1" } });
@@ -222,7 +237,8 @@ describe("/help", () => {
     const set = fakeApi();
     await submitHelp(ask("asha@example.com"), { env: { ...ENV, DISCORD_TEAM_CHANNEL_ID: "t9" }, api: set.api, hub: fakeHub().hub });
     expect(set.calls.some((c) => c.path === "/channels/t9/messages")).toBe(true);
-    expect(set.calls.some((c) => c.path.endsWith("/channels"))).toBe(false);
+    // The only guild channel list read is the project help-channel lookup, not a #team lookup.
+    expect(set.calls.filter((c) => c.path.endsWith("/channels")).length).toBe(1);
     const { api, calls } = fakeApi("/channels/team1");
     const { hub, logs } = fakeHub({ experts: { "asha@example.com": "e1" } });
     const reply = await submitHelp(ask("asha@example.com"), { env: ENV, api, hub });
