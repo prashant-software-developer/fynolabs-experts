@@ -54,6 +54,7 @@ export const PUBLIC_EXACT = new Set([
   "/db-not-set-up",
   "/robots.txt",
   "/sitemap.xml",
+  "/llms.txt",
   "/icon.svg",
   "/favicon.ico",
 ]);

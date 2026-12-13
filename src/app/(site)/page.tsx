@@ -6,6 +6,7 @@ import { one, type SearchParams } from "@/lib/filters";
 import { toPublicJob } from "@/lib/jobs-public";
 import { listPublicJobs } from "@/lib/server/jobs";
 import { siteName, siteUrl } from "@/lib/site";
+import { brandJsonLd, jsonLdHtml } from "@/lib/seo/brand";
 import { FieldChips } from "@/components/jobs/field-chips";
 import { JobCard, JobCardList } from "@/components/jobs/job-card";
 import { fieldCounts, inField } from "@/components/jobs/job-card-info";
@@ -19,8 +20,10 @@ const btnArrow = <ArrowRight className="h-4 w-4 transition-transform duration-20
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = siteName();
-  const title = `${name} · Expert jobs in AI training and evaluation`;
-  const description = "Remote work for engineers, scientists and domain experts: help train and evaluate frontier AI models. Apply in a few minutes.";
+  // Brand first, then the search terms experts use (13 Dec 2026: Google corrected "FynoLabs" to another name).
+  const brand = name.replace(/\s+Experts$/i, "");
+  const title = `${brand} Experts · Remote AI training and evaluation jobs`;
+  const description = `${brand} Experts is the ${brand} job board: remote AI trainer, LLM evaluation and data annotation work for engineers, scientists and domain experts. Apply in a few minutes.`;
   return {
     title: { absolute: title },
     description,
@@ -57,12 +60,15 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
   const jobs = inField(searched, domain);
   const filtered = Boolean(q || domain);
   const now = Date.now();
+  const base = await siteUrl();
   return (
     <div className="space-y-16 sm:space-y-20">
+      {/* One brand with fynolabs.si: the same Organization (@id) and profiles, and this site named "FynoLabs Experts". */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(brandJsonLd(base)) }} />
       <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-7">
-          <p className="eyebrow text-muted-foreground">Jobs</p>
-          <h1 className="mt-6 max-w-3xl text-[clamp(2.125rem,1.6rem+2.4vw,3.25rem)] leading-[1.02] font-light text-foreground sm:mt-8">Open roles we are hiring for.</h1>
+          <p className="eyebrow text-muted-foreground">FynoLabs Experts · Jobs</p>
+          <h1 className="mt-6 max-w-3xl text-[clamp(2.125rem,1.6rem+2.4vw,3.25rem)] leading-[1.02] font-light text-foreground sm:mt-8">Remote AI training jobs we are hiring for.</h1>
           <p className="mt-6 max-w-2xl text-body-lg text-muted-foreground sm:mt-8">
             Remote AI training and evaluation work for engineers, scientists and domain experts: software, medicine, law, finance, STEM and languages.
           </p>

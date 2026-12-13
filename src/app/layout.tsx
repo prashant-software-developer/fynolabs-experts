@@ -9,10 +9,11 @@ import { GoogleAnalytics } from "@/components/site/analytics";
 const inter = localFont({ src: "./inter.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const site = siteName();
+  const site = siteName().replace(/\s+Experts$/i, "");
   return {
-    title: { default: `${site} · Expert jobs`, template: `%s · ${site}` },
-    description: "Remote work for engineers, scientists and domain experts in AI training and evaluation.",
+    title: { default: `${site} Experts · Remote AI training jobs`, template: `%s · ${site}` },
+    description: `${site} Experts: remote AI training and evaluation work for engineers, scientists and domain experts, from ${site} (fynolabs.si).`,
+    applicationName: `${site} Experts`,
     icons: { icon: "/icon.svg" },
     // PUBLIC_SITE_URL, else the address this request came in on: share images (opengraph-image) must
     // point at the public site, never at the *.vercel.app address behind Vercel sign-in.

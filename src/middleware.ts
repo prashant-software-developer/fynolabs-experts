@@ -52,5 +52,5 @@ export const config = {
   // Node.js middleware (stable since Next.js 15.5): same runtime as the rest of the app.
   runtime: "nodejs",
   // Everything except Next.js's own files and the static brand assets.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|brand/|robots.txt|sitemap.xml).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|brand/|robots.txt|sitemap.xml|llms.txt).*)"],
 };
