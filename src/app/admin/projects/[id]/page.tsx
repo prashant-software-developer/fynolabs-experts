@@ -26,15 +26,16 @@ import { Person } from "@/components/ui/avatar";
 import { OrgLogo } from "@/components/crm/org-logo";
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
+import { TimelineTab } from "./timeline";
 import { linkRolesForm, removeProject, saveDocumentsForm, saveFeesForm, saveProjectForm, saveTeamForm, saveTracksForm } from "../actions";
 
 export const metadata = { title: "Project" };
 
-const TABS = ["pipeline", "people", "roles", "team", "tracks", "documents", "fees", "reports", "details"] as const;
+const TABS = ["pipeline", "timeline", "people", "roles", "team", "tracks", "documents", "fees", "reports", "details"] as const;
 type Tab = (typeof TABS)[number];
 const DOC_STATE_TONE: Record<ProjectDocumentState, Tone> = { not_opened: "muted", issued: "warning", opened: "warning", signed: "success", earlier: "info", declined: "danger" };
 
-const TAB_LABELS: Record<Tab, string> = { pipeline: "Pipeline", people: "People", roles: "Roles", team: "Team", tracks: "Tracks", documents: "Documents", fees: "Fee rules", reports: "Partner reports", details: "Details" };
+const TAB_LABELS: Record<Tab, string> = { pipeline: "Pipeline", timeline: "Timeline", people: "People", roles: "Roles", team: "Team", tracks: "Tracks", documents: "Documents", fees: "Fee rules", reports: "Partner reports", details: "Details" };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -552,6 +553,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </Section>
         )
       ) : null}
+
+      {tab === "timeline" ? <TimelineTab projectId={p.id} user={user} sp={sp} self={self} /> : null}
 
       {tab === "reports" ? (
         <Section title={`Partner reports (${parts.reports.length})`} description="A partner's report for a period, matched against our referrals." flush>
