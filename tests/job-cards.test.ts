@@ -1,12 +1,19 @@
-// The job card's words (9 Dec 2026: one card for every job list): posted, new, closing, field, skills,
-// and the field filters' counts.
+// What a job row says (9 Dec 2026: one layout for every job list; 14 Dec 2026: rows, grouped by field on the
+// jobs page): posted, new, closing, the list title, where it is open, and how roles sort into fields.
 import { describe, expect, it } from "vitest";
-import { cardField, cardSkills, closingLabel, fieldCounts, inField, isNewJob, postedLabel, yearsLabel } from "@/components/jobs/job-card-info";
+import { areaCounts, areaExamples, closingLabel, displayTitle, groupByArea, inArea, isNewJob, openNow, postedLabel, whereLabel } from "@/components/jobs/job-card-info";
 
 const NOW = Date.parse("2026-12-09T06:00:00Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
+const role = (title: string, domains: string[] = ["Other"], extra: Partial<{ slug: string; featured: boolean; location: string | null }> = {}) => ({
+  slug: extra.slug ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  title,
+  domains,
+  featured: extra.featured ?? false,
+  location: extra.location ?? "Remote",
+});
 
-describe("job cards", () => {
+describe("job rows", () => {
   it("says when a role was posted", () => {
     expect(postedLabel(daysAgo(0), NOW)).toBe("Posted today");
     expect(postedLabel(daysAgo(1), NOW)).toBe("Posted yesterday");
@@ -33,33 +40,51 @@ describe("job cards", () => {
     expect(closingLabel("2026-12-06", "2026-12-09")).toBeNull();
   });
 
-  it("names a real field, never Other", () => {
-    expect(cardField(["Other"])).toBeNull();
-    expect(cardField(["Other", "Finance"])).toBe("Finance");
-    expect(cardField(["Mathematics", "Physics"])).toBe("Mathematics");
-    expect(cardField([])).toBeNull();
+  it("drops the repeated (AI Training) from list titles and keeps the rest", () => {
+    expect(displayTitle("Economist (AI Training)")).toBe("Economist");
+    expect(displayTitle("Embedded & Firmware Engineer (AI Evaluation)")).toBe("Embedded & Firmware Engineer");
+    expect(displayTitle("Language Expert (AI Training, many languages)")).toBe("Language Expert (many languages)");
+    expect(displayTitle("AI Trainer (Task & Prompt Creation)")).toBe("AI Trainer (Task & Prompt Creation)");
+    expect(displayTitle("Generalist AI Trainer")).toBe("Generalist AI Trainer");
   });
 
-  it("asks for experience only when the role does", () => {
-    expect(yearsLabel(null)).toBeNull();
-    expect(yearsLabel(0)).toBeNull();
-    expect(yearsLabel(1)).toBe("1+ year");
-    expect(yearsLabel(3)).toBe("3+ years");
+  it("names where a role is open only when it is not open everywhere", () => {
+    expect(whereLabel("Remote")).toBeNull();
+    expect(whereLabel(null)).toBeNull();
+    expect(whereLabel("Remote (India)")).toBe("India");
+    expect(whereLabel("Remote (US, UK, Canada, Australia, New Zealand, Ireland)")).toBe("US, UK, Canada +3");
+    expect(whereLabel("Bengaluru")).toBe("Bengaluru");
   });
 
-  it("shows four skills and how many more, without repeats", () => {
-    expect(cardSkills(["Python", "SQL", "R", "Statistics", "Pandas", "python"])).toEqual({ shown: ["Python", "SQL", "R", "Statistics"], more: 1 });
-    expect(cardSkills([])).toEqual({ shown: [], more: 0 });
-  });
-
-  it("counts roles per field, most first and Other last, and filters by field", () => {
-    const jobs = [{ domains: ["Finance"] }, { domains: ["Finance", "Other"] }, { domains: ["Other"] }, { domains: ["Software"] }, { domains: ["Other"] }, { domains: ["Other"] }];
-    expect(fieldCounts(jobs)).toEqual([
-      { field: "Finance", n: 2 },
-      { field: "Software", n: 1 },
-      { field: "Other", n: 4 },
+  it("counts and groups roles by field, in the fields' order, and filters by one", () => {
+    const jobs = [role("Economist (AI Training)", ["Finance"]), role("Software Developer (AI Training)", ["Software"]), role("Legal Expert (AI Training)", ["Law"]), role("Insurance Expert (AI Training)", ["Finance"])];
+    expect(areaCounts(jobs).map((c) => [c.area.key, c.n])).toEqual([
+      ["software", 1],
+      ["law", 1],
+      ["finance", 2],
     ]);
-    expect(inField(jobs, "finance")).toHaveLength(2);
-    expect(inField(jobs, "")).toHaveLength(6);
+    expect(groupByArea(jobs).map((g) => [g.area.label, g.jobs.length])).toEqual([
+      ["Software & data", 1],
+      ["Law & policy", 1],
+      ["Finance & business", 2],
+    ]);
+    expect(inArea(jobs, "finance")).toHaveLength(2);
+    expect(inArea(jobs, "")).toHaveLength(4);
+  });
+
+  it("picks Open now: featured first, then the broadest role of each field", () => {
+    const jobs = [
+      role("Software Engineering Team Lead (AI Training)", ["Software"]),
+      role("Software Developer (AI Training)", ["Software"]),
+      role("Gujarati Language Expert (AI Training)", ["Languages"], { location: "Remote (India)" }),
+      role("Voice & Audio Recording Talent", ["Languages"]),
+      role("PDF Annotation QA Reviewer", ["Other"], { featured: true }),
+    ];
+    expect(openNow(jobs, 3).map((j) => j.title)).toEqual(["PDF Annotation QA Reviewer", "Software Developer (AI Training)", "Voice & Audio Recording Talent"]);
+    expect(openNow(jobs, 10)).toHaveLength(5);
+  });
+
+  it("names a few roles under a field, shortest first", () => {
+    expect(areaExamples([{ title: "Insurance Expert (AI Training)" }, { title: "Economist (AI Training)" }, { title: "Accounting, Tax & Audit Expert (AI Training)" }], 2)).toEqual({ names: ["Economist", "Insurance Expert"], more: 1 });
   });
 });

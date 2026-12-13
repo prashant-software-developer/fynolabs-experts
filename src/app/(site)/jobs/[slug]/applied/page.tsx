@@ -66,7 +66,7 @@ export default async function AppliedPage({ params }: { params: Promise<{ slug: 
       ) : null}
 
       <p className="text-center text-[13px] text-muted-foreground">
-        <Link href="/" className="hover:text-foreground">
+        <Link href="/jobs" className="hover:text-foreground">
           Back to all open roles
         </Link>
       </p>

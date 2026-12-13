@@ -227,11 +227,13 @@ Email and password work on their own. "Continue with Google" and "Continue with 
 
 3. **Settings → Functions → Region**: the one next to the database: Mumbai → `bom1`, Singapore → `sin1`.
 4. Deploy, then check:
-   - `/` shows the job board (empty until you open a job);
+   - `/` shows the landing page and `/jobs` the job board (empty until you open a job);
    - sign in at `/signin` with your admin account (step 4) → you land on `/admin`;
    - Settings → Team & access: add each team member with their role and give them their temporary password privately; they choose their own at their first sign-in;
    - in a private window, sign up at `/join` with a personal email → the 6-digit code arrives → you land on `/me`; opening `/admin` shows "This part is for the team" (403); "Forgot password?" emails a working link;
    - Admin → Requirements → open one → **Create job from requirement** → Form tab → Share tab → **Open**; open the public link in a private window and apply with a test CV; the applicant shows on the Applicants tab and as an expert.
+
+**Project routes (Vercel → Settings → Routes):** 11 rules from 30 Nov 2026 send the old jobs site's pages to the hub (/signup → /join, /verify → /verify-email, /jobs/<slug>/apply → /jobs/<slug> and so on; jobs.fynolabs.si itself is a redirect domain on this project). Since 14 Dec 2026 `/jobs` is the job board, so the rule "Old jobs site: /jobs to the job board" (`^/jobs/?$` → `/`, id `old-jobs-index`) must be removed once that change is live, or `/jobs` keeps bouncing to `/`. A browser that saw the old 301 may remember it until its cache is cleared.
 
 **Google Analytics (5 Dec 2026):** the hub sends to the same GA4 property as fynolabs.si (`G-6E0XJS33FD`, on admin.fynolabs@gmail.com); nothing to set on Vercel (`NEXT_PUBLIC_GA_ID` overrides the ID if ever needed).
 - **When it loads:** only on `experts.fynolabs.si` (never on localhost, previews or *.vercel.app), never on `/admin` or `/api`, and only after the visitor clicks Allow on the small cookie banner.

@@ -13,7 +13,7 @@ export default function SiteNotFound() {
       title="This page isn't here"
       actions={
         <>
-          <Link href="/" className={buttonClass("primary", "md")}>
+          <Link href="/jobs" className={buttonClass("primary", "md")}>
             See open roles
           </Link>
           <Link href="/join" className={buttonClass("secondary", "md")}>

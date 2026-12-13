@@ -1,13 +1,25 @@
-// The field filters above a list of roles (9 Dec 2026): All, then each field with how many roles it has,
-// most first. Links, so they work without JavaScript and keep the search; one row that scrolls sideways
-// on a phone, fading where there is more. Same on the public board and the portal's Jobs.
+// The field filters above a list of roles (9 Dec 2026; 14 Dec 2026: the eight fields of job-area.ts):
+// All, then each field with how many roles it has, in the fields' order. Links, so they work without
+// JavaScript and keep the search; one row that scrolls sideways when it doesn't fit, fading where there
+// is more. Same on the jobs page and the portal's Jobs.
 import Link from "next/link";
 import { cn } from "@/components/ui/cn";
 import { ScrollFade } from "@/components/ui/scroll-fade";
 
-export function FieldChips({ counts, total, active, hrefFor, className }: { counts: { field: string; n: number }[]; total: number; active: string; hrefFor: (field: string) => string; className?: string }) {
-  if (counts.length < 2 && !active) return null;
-  const on = (f: string) => active.trim().toLowerCase() === f.trim().toLowerCase();
+export function FieldChips({
+  items,
+  total,
+  active,
+  hrefFor,
+  className,
+}: {
+  items: { key: string; label: string; n: number }[];
+  total: number;
+  active: string;
+  hrefFor: (key: string) => string;
+  className?: string;
+}) {
+  if (items.length < 2 && !active) return null;
   const chip = (key: string, label: string, n: number, current: boolean, href: string) => (
     <Link
       key={key}
@@ -24,9 +36,9 @@ export function FieldChips({ counts, total, active, hrefFor, className }: { coun
     </Link>
   );
   return (
-    <nav aria-label="Fields" className={cn("relative -mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+    <nav aria-label="Fields" className={cn("relative -mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden", className)}>
       {chip("all", "All", total, !active, hrefFor(""))}
-      {counts.map((c) => chip(c.field, c.field, c.n, on(c.field), hrefFor(c.field)))}
+      {items.map((c) => chip(c.key, c.label, c.n, active === c.key, hrefFor(c.key)))}
       <ScrollFade center />
     </nav>
   );

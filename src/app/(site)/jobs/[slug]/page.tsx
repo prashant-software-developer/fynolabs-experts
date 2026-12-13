@@ -92,7 +92,7 @@ export default async function JobPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-3xl space-y-10">
       {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /> : null}
-      <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+      <Link href="/jobs" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All open roles
       </Link>
       {preview ? (
@@ -115,7 +115,7 @@ export default async function JobPage({ params, searchParams }: Props) {
           <Notice tone="info" title="This job is no longer accepting applications">
             Browse the other open roles, or join as an expert so we can invite you when a similar one opens.
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/" className={buttonClass("secondary", "sm")}>
+              <Link href="/jobs" className={buttonClass("secondary", "sm")}>
                 See open roles
               </Link>
               <Link href="/join?mode=signup" className={buttonClass("ghost", "sm")}>

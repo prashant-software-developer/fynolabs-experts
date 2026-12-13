@@ -54,7 +54,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         subtitle="Job openings with their own application form and public link. Applicants land in the hub as experts."
         actions={
           <>
-            <ButtonLink href="/" variant="secondary" target="_blank">
+            <ButtonLink href="/jobs" variant="secondary" target="_blank">
               <ExternalLink className="h-4 w-4" /> Job board
             </ButtonLink>
             {can(user.role, "jobs.manage") ? (

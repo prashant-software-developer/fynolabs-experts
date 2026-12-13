@@ -17,7 +17,7 @@ export function ErrorView({ digest, reset }: { digest?: string; reset: () => voi
           <button type="button" onClick={reset} className={buttonClass("primary", "md")}>
             Try again
           </button>
-          <Link href="/" className={buttonClass("secondary", "md")}>
+          <Link href="/jobs" className={buttonClass("secondary", "md")}>
             See open roles
           </Link>
         </>

@@ -55,7 +55,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
             <Notice tone="info" title="Sign-up opens soon">
               You can still apply to any job without an account.
             </Notice>
-            <Link href="/" className={buttonClass("primary", "md", "h-11 w-full")}>
+            <Link href="/jobs" className={buttonClass("primary", "md", "h-11 w-full")}>
               See open roles
             </Link>
           </div>

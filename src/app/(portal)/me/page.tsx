@@ -11,7 +11,7 @@ import { dueInfo, homeData, type HomeTask } from "@/lib/server/portal-home";
 import { ownDocuments } from "@/lib/server/portal-documents";
 import { rateText } from "@/lib/server/payouts";
 import { AppliedBadge } from "@/components/jobs/applied-badge";
-import { JobCard, JobCardList, type JobCardData } from "@/components/jobs/job-card";
+import { JobRow, JobRowList, type JobRowData } from "@/components/jobs/job-card";
 import { PortalCard, PortalEmpty, PortalHeader, PortalTabs } from "@/components/portal/page";
 import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
 import { Badge } from "@/components/ui/badge";
@@ -140,12 +140,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const openBySlug = new Map(open.map((j) => [j.slug, j]));
   const savedJobs = saved.map((sl) => openBySlug.get(sl)).filter((j): j is NonNullable<typeof j> => Boolean(j)).map(toPublicJob);
   const appliedTo = new Map(allApps.map((a) => [a.slug, a] as const));
-  // Invitations as job cards too: the role's own details when it is on the board, else what the invite knows.
+  // Invitations as job rows too: the role's own details when it is on the board, else what the invite knows.
   const inviteCards = h.invites.map((i) => {
     const pub = openBySlug.get(i.slug);
-    const job: JobCardData = pub
+    const job: JobRowData = pub
       ? toPublicJob(pub)
-      : { slug: i.slug, title: i.title, summary: null, location: null, employmentLabel: "", domains: [], skills: [], minYears: null, featured: false, closesOn: i.closesOn, postedAt: new Date(i.createdAt).toISOString() };
+      : { slug: i.slug, title: i.title, summary: null, location: null, domains: [], featured: false, closesOn: i.closesOn, postedAt: new Date(i.createdAt).toISOString() };
     return { id: i.id, job, invitedAt: i.createdAt };
   });
   const now = Date.now();
@@ -303,10 +303,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h3 id="invited" className="text-[15px] text-muted-foreground">
                 Invited to apply <span className="tabular">({h.invites.length})</span>
               </h3>
-              <JobCardList label="Invited to apply">
+              <JobRowList label="Invited to apply">
                 {inviteCards.map((c) => (
                   <li key={c.id}>
-                    <JobCard
+                    <JobRow showField
                       job={c.job}
                       href={`/me/jobs/${c.job.slug}`}
                       now={now}
@@ -319,7 +319,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     />
                   </li>
                 ))}
-              </JobCardList>
+              </JobRowList>
             </section>
           ) : null}
           {applied.length ? (
@@ -351,12 +351,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       {tab === "saved" ? (
         savedJobs.length ? (
-          <JobCardList label="Saved roles">
+          <JobRowList label="Saved roles">
             {savedJobs.map((j) => {
               const a = appliedTo.get(j.slug);
               return (
                 <li key={j.slug}>
-                  <JobCard
+                  <JobRow showField
                     job={j}
                     href={`/me/jobs/${j.slug}`}
                     now={now}
@@ -376,7 +376,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </li>
               );
             })}
-          </JobCardList>
+          </JobRowList>
         ) : (
           <PortalEmpty
             title="Nothing saved yet"

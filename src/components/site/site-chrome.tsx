@@ -8,7 +8,7 @@ import { contactEmail, siteName } from "@/lib/site";
 
 export function SiteBrand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 text-foreground" aria-label={`${siteName()} jobs, home`}>
+    <Link href="/" className="flex items-center gap-2.5 text-foreground" aria-label={`${siteName()}, home`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/fynolabs-mark.svg" alt="" width={26} height={26} className="h-[26px] w-[26px]" />
       <span className="flex flex-col gap-0.5 whitespace-nowrap">
@@ -32,7 +32,7 @@ export function SiteHeader({ account }: { account: Account | null }) {
       <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-3 px-4 sm:px-6">
         <SiteBrand />
         <nav className="ml-auto flex items-center gap-1.5 sm:gap-2" aria-label="Site">
-          <Link href="/" className="hidden h-8 items-center rounded-md px-2.5 text-[13px] text-foreground/75 transition-colors hover:bg-accent hover:text-foreground sm:inline-flex">
+          <Link href="/jobs" className="inline-flex h-8 items-center rounded-md px-2.5 text-[13px] text-foreground/75 transition-colors hover:bg-accent hover:text-foreground">
             Jobs
           </Link>
           {account?.kind === "expert" ? (
@@ -83,7 +83,7 @@ export function SiteFooter() {
           </p>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer">
-          <Link href="/" className="hover:text-foreground">
+          <Link href="/jobs" className="hover:text-foreground">
             Open roles
           </Link>
           <Link href="/join" className="hover:text-foreground">

@@ -13,7 +13,7 @@ import { ownApplications, ownCv, ownProfile, savedSlugs } from "@/lib/server/por
 import { jobForPage } from "@/lib/server/public-jobs";
 import { ApplyForm } from "@/components/jobs/apply-form";
 import { AppliedBadge } from "@/components/jobs/applied-badge";
-import { JobCard, JobCardList } from "@/components/jobs/job-card";
+import { JobRow, JobRowList } from "@/components/jobs/job-card";
 import { isNewJob, postedLabel } from "@/components/jobs/job-card-info";
 import { JobPublicView } from "@/components/jobs/public-job";
 import { PortalEmpty } from "@/components/portal/page";
@@ -336,16 +336,16 @@ export default async function PortalJobPage({ params, searchParams }: Props) {
               <h2 id="similar" className="text-xl font-light text-foreground">
                 Similar roles
               </h2>
-              <JobCardList label="Similar roles">
+              <JobRowList label="Similar roles">
                 {similar.map((o) => {
                   const a = appliedTo.get(o.slug);
                   return (
                     <li key={o.slug}>
-                      <JobCard job={o} href={`/me/jobs/${o.slug}`} now={now} status={a ? <AppliedBadge app={a} /> : undefined} cta={a ? "View" : "View role"} />
+                      <JobRow showField job={o} href={`/me/jobs/${o.slug}`} now={now} status={a ? <AppliedBadge app={a} /> : undefined} cta={a ? "View" : "View role"} />
                     </li>
                   );
                 })}
-              </JobCardList>
+              </JobRowList>
             </section>
           ) : null}
         </div>

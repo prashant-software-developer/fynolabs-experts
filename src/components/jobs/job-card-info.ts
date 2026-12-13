@@ -1,10 +1,11 @@
-// What a job card says besides the title (9 Dec 2026, Prashant: "check for industry standard and fix",
-// then "a consistent card layout for jobs at all places"): when it was posted, whether it is new or closing
-// soon, its field, a few skills, and the field filters above a list. Pure functions, so every list agrees.
+// What a job row says besides the title, and how lists of roles are sorted into fields (9 Dec 2026, one
+// layout for every job list; 14 Dec 2026, the landing page and the jobs page). Pure functions, so the
+// landing, the board and the portal agree.
 import type { PublicJob } from "@/lib/jobs-public";
+import { JOB_AREAS, jobArea, type JobArea, type JobAreaKey } from "./job-area";
 
 const DAY = 86_400_000;
-/** "New" for three days after posting: on every card it would stop meaning anything. */
+/** "New" for three days after posting: on every row it would stop meaning anything. */
 export const NEW_DAYS = 3;
 /** "Closes in 5 days" from two weeks before the closing day. */
 export const CLOSING_DAYS = 14;
@@ -35,44 +36,82 @@ export function closingLabel(closesOn: string | null, today: string): string | n
   return `Closes in ${days} days`;
 }
 
-const isOther = (d: string) => /^other$/i.test(d.trim());
-
-/** The field to name on the card: the job's first real field ("Other" says nothing). */
-export function cardField(domains: readonly string[]): string | null {
-  return domains.find((d) => d.trim() && !isOther(d))?.trim() ?? null;
+/**
+ * The title as a list shows it: every role on the site is AI training work, so "(AI Training)" and
+ * "(AI Evaluation)" add nothing in a list ("Economist (AI Training)" → "Economist"). The job page keeps
+ * the full title. "(AI Training, many languages)" keeps "(many languages)".
+ */
+export function displayTitle(title: string): string {
+  const t = title
+    .replace(/\s*\((?:AI\s+(?:training|evaluation))\)\s*$/i, "")
+    .replace(/\((?:AI\s+(?:training|evaluation)),\s*/i, "(")
+    .trim();
+  return t || title.trim();
 }
 
-/** "3+ years" when the role asks for experience. */
-export function yearsLabel(minYears: number | null): string | null {
-  return minYears && minYears > 0 ? `${minYears}+ ${minYears === 1 ? "year" : "years"}` : null;
+/** Where a role is open, only when it is not open everywhere: "Remote (India)" → "India"; long lists → "US, UK, Canada +3". */
+export function whereLabel(location: string | null | undefined): string | null {
+  const l = (location ?? "").trim();
+  if (!l || /^(remote|anywhere|worldwide|remote,?\s*(anywhere|worldwide))$/i.test(l)) return null;
+  const inner = /^remote\s*\((.+)\)$/i.exec(l)?.[1] ?? l;
+  const parts = inner.split(/\s*,\s*/).filter(Boolean);
+  return parts.length > 3 ? `${parts.slice(0, 3).join(", ")} +${parts.length - 3}` : parts.join(", ");
 }
 
-/** Up to `max` skills (no repeats), and how many more there are. */
-export function cardSkills(skills: readonly string[], max = 4): { shown: string[]; more: number } {
-  const seen = new Set<string>();
-  const clean: string[] = [];
-  for (const s of skills) {
-    const t = s.trim();
-    if (t && !seen.has(t.toLowerCase())) {
-      seen.add(t.toLowerCase());
-      clean.push(t);
-    }
+/** Each field with its number of roles, in the fields' own order, empty fields left out. */
+export function areaCounts(jobs: readonly Pick<PublicJob, "title" | "domains">[]): { area: JobArea; n: number }[] {
+  const n = new Map<JobAreaKey, number>();
+  for (const j of jobs) {
+    const k = jobArea(j).key;
+    n.set(k, (n.get(k) ?? 0) + 1);
   }
-  return { shown: clean.slice(0, max), more: Math.max(0, clean.length - max) };
+  return JOB_AREAS.filter((a) => n.has(a.key)).map((a) => ({ area: a, n: n.get(a.key) ?? 0 }));
 }
 
-/** The field filters above a list: each field with its number of roles, most first, "Other" last. */
-export function fieldCounts(jobs: readonly Pick<PublicJob, "domains">[]): { field: string; n: number }[] {
-  const m = new Map<string, number>();
-  for (const j of jobs) for (const d of new Set(j.domains.map((x) => x.trim()).filter(Boolean))) m.set(d, (m.get(d) ?? 0) + 1);
-  return [...m]
-    .map(([field, n]) => ({ field, n }))
-    .sort((a, b) => Number(isOther(a.field)) - Number(isOther(b.field)) || b.n - a.n || a.field.localeCompare(b.field));
+/** The roles in one field ("" = all). */
+export function inArea<T extends Pick<PublicJob, "title" | "domains">>(jobs: readonly T[], key: string): T[] {
+  return key ? jobs.filter((j) => jobArea(j).key === key) : [...jobs];
 }
 
-/** The roles in one field (the filter is applied after the search, so the counts above stay honest). */
-export function inField<T extends Pick<PublicJob, "domains">>(jobs: readonly T[], field: string): T[] {
-  if (!field) return [...jobs];
-  const f = field.trim().toLowerCase();
-  return jobs.filter((j) => j.domains.some((d) => d.trim().toLowerCase() === f));
+/** The roles sorted into their fields, in the fields' order; each field keeps the list's own order. */
+export function groupByArea<T extends Pick<PublicJob, "title" | "domains">>(jobs: readonly T[]): { area: JobArea; jobs: T[] }[] {
+  const by = new Map<JobAreaKey, T[]>();
+  for (const j of jobs) {
+    const k = jobArea(j).key;
+    by.set(k, [...(by.get(k) ?? []), j]);
+  }
+  return JOB_AREAS.filter((a) => by.has(a.key)).map((a) => ({ area: a, jobs: by.get(a.key) ?? [] }));
+}
+
+/**
+ * A few roles for the landing page. Featured roles first (the team picks them in the admin), then one
+ * role from each field in the fields' order, so the landing shows the range rather than six roles from one
+ * batch. Within a field the broadest role wins: open everywhere, not a lead role, the shortest title
+ * ("Software Developer" before "Software Engineering Team Lead"), then the list's own order.
+ */
+export function openNow<T extends Pick<PublicJob, "slug" | "title" | "domains" | "featured" | "location">>(jobs: readonly T[], max = 6): T[] {
+  const picked: T[] = jobs.filter((j) => j.featured).slice(0, max);
+  const has = (j: T) => picked.some((p) => p.slug === j.slug);
+  const broadest = (list: T[]) =>
+    list
+      .map((j, i) => ({ j, i, key: [whereLabel(j.location) ? 1 : 0, /\b(lead|head|director|manager)\b/i.test(j.title) ? 1 : 0, displayTitle(j.title).length] }))
+      .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || a.i - b.i)
+      .map((x) => x.j);
+  for (const g of groupByArea(jobs)) {
+    if (picked.length >= max) break;
+    if (picked.some((p) => jobArea(p).key === g.area.key)) continue;
+    const first = broadest(g.jobs.filter((j) => !has(j)))[0];
+    if (first) picked.push(first);
+  }
+  for (const j of jobs) {
+    if (picked.length >= max) break;
+    if (!has(j)) picked.push(j);
+  }
+  return picked;
+}
+
+/** A few role names to show under a field's name, shortest first so more fit on one line. */
+export function areaExamples(jobs: readonly Pick<PublicJob, "title">[], max = 3): { names: string[]; more: number } {
+  const names = [...new Set(jobs.map((j) => displayTitle(j.title)))].sort((a, b) => a.length - b.length);
+  return { names: names.slice(0, max), more: Math.max(0, names.length - max) };
 }

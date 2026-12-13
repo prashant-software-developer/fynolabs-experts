@@ -108,9 +108,10 @@ To look at these screens without the real database, use the smoke test above (`H
 | Any wide table or tab row | Make the window narrow: the cut-off side fades, and the current tab slides into view. |
 | Learn | Mark a lesson as done: the page comes back at the lesson, not the top. |
 | Phone width | An offer's "Review and sign" sits under the text; the CV box shows its whole hint. |
-| Job cards (9 Dec) | The board, Jobs, a job's Similar roles, Home → Saved and Invited all show the same card: icon, title, badges (Applied, New, Closes in…), facts, summary, skills, View role. Click a field chip: the list narrows and the counts match. No sparkle icons anywhere. |
-| Landing page (14 Dec) | Signed out, open `/`: hero with "Create your profile" first and a fact line (roles, fields, remote, free to apply); Browse by field tiles (click one: the list narrows, click again to clear); How it works (4 steps); Questions, answered (open and close a question). |
-| Four ways to stay in the loop (9 Dec) | At the bottom of the board and of Home: the loop drawing above or beside the four rows; hover a row and its node turns blue. The WhatsApp row opens chat.whatsapp.com/LHOcrdh…. |
+| Job rows (14 Dec) | `/jobs`, the portal's Jobs, a job's Similar roles, Home → Saved and Invited show the same row: the title without "(AI Training)", only the badges that matter (Applied, New, Closes in…, India), one line of summary, View role. Click a field chip: the list narrows and the counts match. No sparkle icons anywhere. |
+| Landing page (14 Dec) | Signed out, open `/`: the hero with the search (search "Python": it opens `/jobs?q=Python`), Create your profile and the fact line; Fields we hire for (click Law: `/jobs?field=law` with 3 roles); Open now (6 roles from different fields); How it works; Questions, answered (open and close one); Four ways. The header's Jobs link and every "See open roles" link open `/jobs`. Open `/?area=stem`: it lands on `/jobs?field=science`. |
+| Jobs page (14 Dec) | `/jobs`: the 38 roles under 8 fields, the chips on one line on a laptop and scrolling sideways on a phone; a search keeps the chosen field; Clear filters; "Not seeing your field?" at the end. Signed in as an expert, `/jobs` opens `/me/jobs` with the same groups. |
+| Four ways to stay in the loop (14 Dec) | At the bottom of the landing page and of Home: one panel of four cells, the profile cell in light blue; hover a cell and a blue bar runs along its top. The WhatsApp cell opens chat.whatsapp.com/LHOcrdh…. |
 
 ## The automated tests
 

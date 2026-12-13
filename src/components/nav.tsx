@@ -334,7 +334,7 @@ export function Sidebar({ access }: { access: NavAccess }) {
         </nav>
         <div className="space-y-0.5 border-t border-sidebar-border px-3 py-3">
           <BottomModules path={path} access={access} />
-          <a href="/" target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground">
+          <a href="/jobs" target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground">
             <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             Public job board
           </a>
@@ -661,7 +661,7 @@ export function AccountMenu({ user, access, signOut }: { user: NavUser; access: 
           <Link href="/account/password" role="menuitem" className={menuItem}>
             <KeyRound className={menuIcon} aria-hidden /> Change password
           </Link>
-          <a href="/" target="_blank" rel="noreferrer" role="menuitem" onClick={() => setOpen(false)} className={menuItem}>
+          <a href="/jobs" target="_blank" rel="noreferrer" role="menuitem" onClick={() => setOpen(false)} className={menuItem}>
             <ExternalLink className={menuIcon} aria-hidden /> Public job board
           </a>
           <button
@@ -739,7 +739,7 @@ export function MobileNav({ access }: { access: NavAccess }) {
                 </nav>
                 <div className="space-y-0.5 border-t border-sidebar-border px-3 py-3">
                   <BottomModules path={path} access={access} onNavigate={() => setOpen(false)} />
-                  <a href="/" target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground">
+                  <a href="/jobs" target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground">
                     <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     Public job board
                   </a>

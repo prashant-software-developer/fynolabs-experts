@@ -11,7 +11,7 @@ export default function NotFound() {
   const email = contactEmail();
   return (
     <main className="flex min-h-screen flex-col items-center bg-background px-4 pt-12 pb-16 sm:pt-20">
-      <Link href="/" className="flex w-fit flex-col items-center gap-3 text-foreground" aria-label={`${siteName()}, open roles`}>
+      <Link href="/" className="flex w-fit flex-col items-center gap-3 text-foreground" aria-label={`${siteName()}, home`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/fynolabs-mark.svg" alt="" width={40} height={40} className="h-10 w-10" />
         <span className="text-[15px] leading-none">{siteName()}</span>
@@ -20,7 +20,7 @@ export default function NotFound() {
         eyebrow="Not found"
         title="This page isn't here"
         actions={
-          <Link href="/" className={buttonClass("primary", "md")}>
+          <Link href="/jobs" className={buttonClass("primary", "md")}>
             See open roles
           </Link>
         }

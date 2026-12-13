@@ -1,11 +1,15 @@
-// The public board's landing sections (14 Dec 2026, Prashant: "let's work on the landing page a bit"; he
-// picked a sharper hero, browse by field, how it works, and FAQ + trust). Same line style as the rest of
-// the site: hairline squares, line icons, light type. No pay figures and no client names anywhere.
+// The landing page's sections (14 Dec 2026, Prashant: first a sharper hero, fields, how it works and FAQ +
+// trust; then "rethink this whole page", and he chose a landing page at / with the full board at /jobs).
+// Same line style as the rest of the site: hairline squares, line icons, light type. No pay figures and no
+// client names anywhere.
 import Link from "next/link";
 import { ArrowRight } from "@/components/icons";
-import { JOB_AREAS, type JobAreaKey } from "@/components/jobs/job-area";
-import { cn } from "@/components/ui/cn";
+import type { JobArea } from "@/components/jobs/job-area";
+import { JobRow, JobRowList, type JobRowData } from "@/components/jobs/job-card";
+import { areaExamples } from "@/components/jobs/job-card-info";
 import { LineTile } from "@/components/ui/line-tile";
+
+const sectionTitle = "text-[clamp(1.5rem,1.3rem+0.9vw,2rem)] leading-[1.2] font-light text-foreground";
 
 /** Short facts under the hero, all true for every public role. */
 export function ProofLine({ roles, fields }: { roles: number; fields: number }) {
@@ -22,42 +26,56 @@ export function ProofLine({ roles, fields }: { roles: number; fields: number }) 
   );
 }
 
-/** Browse by field: one tile per area with its number of open roles. */
-export function FieldTiles({ counts, active, hrefFor }: { counts: Partial<Record<JobAreaKey, number>>; active: string; hrefFor: (area: string) => string }) {
-  const tiles = JOB_AREAS.filter((a) => (counts[a.key] ?? 0) > 0);
-  if (tiles.length < 2) return null;
+/** A section's title with a link on the right ("All 38 roles"). */
+function SectionHead({ id, title, intro, link }: { id: string; title: string; intro?: string; link?: { href: string; label: string } }) {
   return (
-    <section aria-labelledby="by-field">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id="by-field" className="text-[clamp(1.375rem,1.25rem+0.6vw,1.75rem)] font-light text-foreground">
-          Browse by field
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div>
+        <h2 id={id} className={sectionTitle}>
+          {title}
         </h2>
-        {active ? (
-          <Link href={hrefFor("")} scroll={false} className="text-[13px] text-muted-foreground hover:text-foreground">
-            All fields
-          </Link>
-        ) : null}
+        {intro ? <p className="mt-3 max-w-xl text-small text-muted-foreground">{intro}</p> : null}
       </div>
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {tiles.map((a) => {
-          const on = active === a.key;
-          const n = counts[a.key] ?? 0;
+      {link ? (
+        <Link href={link.href} className="group/link inline-flex items-center gap-1 text-sm text-primary hover:underline">
+          {link.label}
+          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Fields we hire for: one tile per field with how many roles it has and a few of them by name; each opens
+ * that field on the jobs page.
+ */
+export function FieldTiles({ groups, total }: { groups: { area: JobArea; jobs: { title: string }[] }[]; total: number }) {
+  if (!groups.length) return null;
+  return (
+    <section aria-labelledby="fields" className="scroll-mt-24">
+      <SectionHead id="fields" title="Fields we hire for" intro="Pick your field to see its open roles." link={{ href: "/jobs", label: `All ${total} roles` }} />
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {groups.map((g) => {
+          const ex = areaExamples(g.jobs, 2);
+          const n = g.jobs.length;
           return (
-            <li key={a.key}>
+            <li key={g.area.key}>
               <Link
-                href={hrefFor(on ? "" : a.key)}
-                scroll={false}
-                aria-current={on ? "true" : undefined}
-                className={cn(
-                  "group flex h-full items-center gap-3 rounded-lg border bg-card p-4 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                  on ? "border-primary bg-primary/[0.04]" : "border-border hover:border-foreground/25",
-                )}
+                href={`/jobs?field=${g.area.key}`}
+                className="group flex h-full flex-col gap-4 rounded-lg border border-border bg-card p-5 transition-colors duration-200 hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
-                <LineTile d={a.icon} size="sm" />
+                <span className="flex items-start justify-between gap-3">
+                  <LineTile d={g.area.icon} size="sm" />
+                  <span className="tabular pt-1 text-[13px] text-muted-foreground">
+                    {n} {n === 1 ? "role" : "roles"}
+                  </span>
+                </span>
                 <span className="min-w-0">
-                  <span className={cn("block text-[15px] leading-snug", on ? "text-primary" : "text-foreground group-hover:text-primary")}>{a.key === "general" ? "Generalist & other" : a.label}</span>
-                  <span className="block text-[13px] text-muted-foreground tabular">
-                    {n} open {n === 1 ? "role" : "roles"}
+                  <span className="block text-[16px] leading-snug text-foreground group-hover:text-primary">{g.area.label}</span>
+                  <span className="mt-1.5 block line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
+                    {ex.names.join(" · ")}
+                    {ex.more ? ` · +${ex.more} more` : ""}
                   </span>
                 </span>
               </Link>
@@ -65,6 +83,23 @@ export function FieldTiles({ counts, active, hrefFor }: { counts: Partial<Record
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/** Open now: a few roles across the fields (featured first; see openNow), then the way to all of them. */
+export function OpenNow({ jobs, total, now, today }: { jobs: JobRowData[]; total: number; now: number; today: string }) {
+  if (!jobs.length) return null;
+  return (
+    <section id="roles" aria-labelledby="open-now" className="scroll-mt-24">
+      <SectionHead id="open-now" title="Open now" link={{ href: "/jobs", label: `See all ${total} roles` }} />
+      <JobRowList className="mt-8" label="Open now">
+        {jobs.map((j) => (
+          <li key={j.slug}>
+            <JobRow job={j} href={`/jobs/${j.slug}`} showField now={now} today={today} />
+          </li>
+        ))}
+      </JobRowList>
     </section>
   );
 }
@@ -119,7 +154,7 @@ export const FAQ: { q: string; a: string }[] = [
   { q: "Where are the roles open?", a: "Most roles are open to applicants in many countries. Each role shows where it is open." },
 ];
 
-const TRUST = ["Free to apply", "NDA and project terms signed in your portal", "Your CV shared only with your consent"];
+const TRUST = ["Free to apply", "Remote, flexible hours", "NDA and project terms signed in your portal", "Your CV shared only with your consent"];
 
 /** FAQ with a trust line. Native details/summary, so it works without JavaScript. */
 export function LandingFaq() {
