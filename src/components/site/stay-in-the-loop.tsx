@@ -1,19 +1,15 @@
 // "Four ways to stay in the loop" (9 Dec 2026, Prashant: the expert email of the same name, as a section
 // on the homepage): the expert profile, Discord, the WhatsApp channel and LinkedIn, in the email's order,
 // then one quiet line with our other channels. On the public job board (`site`) and at the bottom of the
-// expert's Home (`portal`). Same day, Prashant: "present it in a subtle, illustrative way": a line drawing
-// of the four ways around you on one loop (StayInTheLoopArt), and each row's icon drawn the same way, so
-// the rows read as the drawing's nodes (hovering a row lights its node). No brand logos. Links live in
-// src/lib/community.ts.
+// expert's Home (`portal`). 14 Dec 2026: one panel of four linked cells with line icons (the earlier loop
+// drawing repeated the rows, so it went). No brand logos. Links live in src/lib/community.ts.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ArrowUpRight } from "@/components/icons";
-import { PortalCard } from "@/components/portal/page";
 import { cn } from "@/components/ui/cn";
 import { LineTile } from "@/components/ui/line-tile";
 import { COMMUNITY } from "@/lib/community";
 import { LOOP_ICONS, type LoopIconKey } from "./loop-icons";
-import { StayInTheLoopArt } from "./stay-in-the-loop-art";
 
 type Way = { art: LoopIconKey; title: string; body: string; cta: string; href: string; external: boolean };
 
@@ -44,16 +40,6 @@ function WayLink({ way, n, className, children }: { way: Way; n: number; classNa
   );
 }
 
-function CtaLabel({ way }: { way: Way }) {
-  const Arrow = way.external ? ArrowUpRight : ArrowRight;
-  return (
-    <span className="eyebrow inline-flex shrink-0 items-center gap-1 self-start text-primary sm:self-center">
-      {way.cta}
-      <Arrow className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-    </span>
-  );
-}
-
 function AlsoOn({ className }: { className?: string }) {
   return (
     <p className={cn("text-small text-muted-foreground", className)}>
@@ -79,71 +65,56 @@ function AlsoOn({ className }: { className?: string }) {
 export function StayInTheLoop({ ways, variant = "site", className }: { ways: Way[]; variant?: "site" | "portal"; className?: string }) {
   const heading = "Four ways to stay in the loop";
   const intro = "Hear about new projects first, and reach us when you need help.";
-  const icons = ways.map((w) => w.art);
+  const site = variant === "site";
 
-  if (variant === "portal") {
-    return (
-      <section className={cn("stl-section mt-10", className)} aria-labelledby="stay-in-the-loop">
-        <div className="mb-3 space-y-1">
-          <h2 id="stay-in-the-loop" className="text-[17px] text-foreground">
-            {heading}
-          </h2>
-          <p className="text-sm text-muted-foreground">{intro}</p>
-        </div>
-        <PortalCard className="overflow-hidden">
-          <div className="border-b border-border bg-canvas/60 px-6 py-6 max-sm:hidden">
-            <StayInTheLoopArt icons={icons} className="mx-auto h-auto w-full max-w-xl" />
-          </div>
-          <ol className="divide-y divide-border">
-            {ways.map((w, i) => (
-              <li key={w.title}>
-                <WayLink way={w} n={i + 1} className="group flex flex-col items-start gap-2 px-5 py-4 transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none sm:flex-row sm:items-center sm:gap-4">
-                  <LineTile d={LOOP_ICONS[w.art]} className="max-sm:hidden" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
-                      <span className="eyebrow text-primary tabular">{String(i + 1).padStart(2, "0")}</span>
-                      <span className="text-[16px] text-foreground underline-offset-4 group-hover:underline">{w.title}</span>
-                    </span>
-                    <span className="mt-0.5 block text-sm text-muted-foreground">{w.body}</span>
-                  </span>
-                  <CtaLabel way={w} />
-                </WayLink>
-              </li>
-            ))}
-          </ol>
-        </PortalCard>
-        <AlsoOn className="mt-3 text-sm" />
-      </section>
-    );
-  }
-
+  // 14 Dec 2026, Prashant ("this can be a lot better"): the drawing and the rows said the same thing twice.
+  // Now one panel of four cells (2 × 2 on tablets, one row from 1024px): each cell is its own link with its
+  // line icon, number, title, one line and the action; the profile cell leads in blue. A thin blue bar
+  // runs along a cell's top edge on hover, the one "loop" accent.
   return (
-    <section className={cn("stl-section border-t border-border pt-10", className)} aria-labelledby="stay-in-the-loop">
-      <div className="grid items-center gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <h2 id="stay-in-the-loop" className="text-[clamp(1.5rem,1.3rem+0.9vw,2rem)] leading-[1.2] font-light text-foreground">
+    <section className={cn(site ? "border-t border-border pt-10" : "mt-10", className)} aria-labelledby="stay-in-the-loop">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <div>
+          <h2 id="stay-in-the-loop" className={site ? "text-[clamp(1.5rem,1.3rem+0.9vw,2rem)] leading-[1.2] font-light text-foreground" : "text-[17px] text-foreground"}>
             {heading}
           </h2>
-          <p className="mt-3 max-w-xl text-small text-muted-foreground">{intro}</p>
+          <p className={cn("text-muted-foreground", site ? "mt-3 text-small" : "mt-1 text-sm")}>{intro}</p>
         </div>
-        <StayInTheLoopArt icons={icons} className="h-auto w-full max-w-2xl max-sm:hidden lg:col-span-7 lg:max-w-none" />
+        <AlsoOn className="text-sm max-sm:hidden" />
       </div>
-      <ol className="mt-6">
-        {ways.map((w, i) => (
-          <li key={w.title}>
-            <WayLink way={w} n={i + 1} className="group flex flex-col gap-4 border-b border-border py-6 sm:flex-row sm:items-center sm:gap-6">
-              <LineTile d={LOOP_ICONS[w.art]} />
-              <span className="min-w-0 flex-1">
-                <span className="eyebrow block text-primary">{String(i + 1).padStart(2, "0")}</span>
-                <span className="mt-1 block text-[clamp(1.125rem,1.05rem+0.35vw,1.3125rem)] leading-[1.3] font-light text-foreground underline-offset-4 group-hover:underline">{w.title}</span>
-                <span className="mt-1 block text-small text-muted-foreground">{w.body}</span>
-              </span>
-              <CtaLabel way={w} />
-            </WayLink>
-          </li>
-        ))}
+      <ol className={cn("grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4", site ? "mt-8" : "mt-4")}>
+        {ways.map((w, i) => {
+          const lead = i === 0;
+          const Arrow = w.external ? ArrowUpRight : ArrowRight;
+          return (
+            <li key={w.title} className="flex">
+              <WayLink
+                way={w}
+                n={i + 1}
+                className={cn(
+                  "group relative flex w-full flex-col p-5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:p-6",
+                  "before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:origin-left before:scale-x-0 before:bg-primary before:transition-transform before:duration-300 hover:before:scale-x-100 motion-reduce:before:transition-none",
+                  // Solid fills: the panel's hairlines are its background showing through the gaps, so a
+                  // see-through tint would turn grey.
+                  lead ? "bg-[hsl(222_90%_98%)] hover:bg-[hsl(222_90%_96.5%)]" : "bg-card hover:bg-canvas",
+                )}
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <LineTile d={LOOP_ICONS[w.art]} className={lead ? "border-primary/30" : undefined} />
+                  <span className="eyebrow text-primary tabular">{String(i + 1).padStart(2, "0")}</span>
+                </span>
+                <span className="mt-5 block text-[17px] leading-snug text-foreground">{w.title}</span>
+                <span className="mt-1.5 block text-sm leading-relaxed text-muted-foreground">{w.body}</span>
+                <span className={cn("mt-auto inline-flex items-center gap-1.5 pt-5 text-sm", lead ? "font-medium text-primary" : "text-primary")}>
+                  {w.cta}
+                  <Arrow className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                </span>
+              </WayLink>
+            </li>
+          );
+        })}
       </ol>
-      <AlsoOn className="mt-6" />
+      <AlsoOn className="mt-4 text-sm sm:hidden" />
     </section>
   );
 }
