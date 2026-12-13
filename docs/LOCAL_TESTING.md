@@ -10,6 +10,8 @@ There is one environment: the database in the Neon project **expert-hub**. Every
 3. **Double-click `Create my admin account.bat`.** Press Enter to keep `prashant@xocket.sh` and the name Prashant. Then type a password (at least 10 characters) twice: nothing shows on screen while you type, that's normal. Or just press Enter and a strong password is made for you and shown once: copy it, you'll choose your own when you first sign in. Run it again any time: it asks "Reset the password? (yes/no)", so it's also how you get back in if you forget your password.
 4. **Double-click `Start Expert Hub.bat`** and sign in at http://localhost:3000/signin with that email and password. Keep the black window open while you use the app; close it to stop.
 
+   **Two ways to run it (14 Dec 2026).** `Start Expert Hub.bat` builds the fast version once when it starts, so changes made after that (by Claude or anyone) only show after you close its window and run it again. While changes are being made, use **`Start Expert Hub (live).bat`** instead: same address, and a change shows when you refresh the page, with no restart (the first visit to each page takes a few seconds). Only one of the two can run at a time; the live one says so if the other is still open.
+
 The launchers install packages the first time (and again after an update), which takes a few minutes. `.env.local` is git-ignored, so it's never committed. Without `DATABASE_URL` every page shows **Database not set up** with the same four Neon steps.
 
 ## What to check (about 20 minutes)
