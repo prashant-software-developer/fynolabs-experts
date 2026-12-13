@@ -182,13 +182,16 @@ export async function findProjectPeople(db: DB, projectId: string, q: string, ro
   const like = `%${text.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const rows = rowsOf<ProjectPersonHit>(
     await db.execute(sql`
-      select distinct on (e.id) e.id as "expertId", coalesce(e.full_name, e.email) as name, e.email, a.stage, j.title as "jobTitle"
-      from hub.applications a
-      join hub.jobs j on j.id = a.job_id
-      join hub.experts e on e.id = a.expert_id
-      where j.project_id = ${projectId}
-        and (lower(coalesce(e.full_name, '')) like ${like} or lower(e.email) like ${like})
-      order by e.id, a.stage_changed_at desc
+      select * from (
+        select distinct on (e.id) e.id as "expertId", coalesce(e.full_name, e.email) as name, e.email, a.stage, j.title as "jobTitle"
+        from hub.applications a
+        join hub.jobs j on j.id = a.job_id
+        join hub.experts e on e.id = a.expert_id
+        where j.project_id = ${projectId}
+          and (lower(coalesce(e.full_name, '')) like ${like} or lower(e.email) like ${like})
+        order by e.id, a.stage_changed_at desc
+      ) hits
+      order by lower(name)
       limit 20`),
   );
   const contact = canSeeContact(role);

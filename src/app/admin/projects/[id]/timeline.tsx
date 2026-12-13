@@ -192,7 +192,7 @@ export async function TimelineTab({ projectId, user, sp, self }: { projectId: st
             </button>
           </form>
           {who && !hits.length ? <p className="text-[13px] text-muted-foreground">No one in this project matches &ldquo;{who}&rdquo;.</p> : null}
-          {hits.length ? (
+          {hits.length && !history ? (
             <ul className="divide-y divide-border rounded-md border border-border">
               {hits.map((h) => (
                 <li key={h.expertId}>
@@ -208,6 +208,14 @@ export async function TimelineTab({ projectId, user, sp, self }: { projectId: st
             </ul>
           ) : null}
           {personId && !history ? <p className="text-[13px] text-muted-foreground">That person isn&rsquo;t in this project.</p> : null}
+          {history && hits.length > 1 ? (
+            <p className="text-[13px] text-muted-foreground">
+              {hits.length} people match &ldquo;{who}&rdquo;.{" "}
+              <Link href={base({ person: null })} scroll={false} className="text-primary hover:underline">
+                Show them
+              </Link>
+            </p>
+          ) : null}
           {history ? <PersonHistoryView h={history} today={today} /> : null}
         </div>
       </Section>
