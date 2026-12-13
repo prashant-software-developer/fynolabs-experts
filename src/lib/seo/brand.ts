@@ -5,7 +5,7 @@
 
 export const BRAND = {
   name: "FynoLabs",
-  alternateNames: ["Fyno Labs", "fynolabs.si"],
+  alternateNames: ["Fyno Labs", "FynoLabs AI", "fynolabs.si"],
   hubName: "FynoLabs Experts",
   mainSite: "https://fynolabs.si/",
   orgId: "https://fynolabs.si/#org",
