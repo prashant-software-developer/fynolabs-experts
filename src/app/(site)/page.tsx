@@ -11,7 +11,7 @@ import { FieldChips } from "@/components/jobs/field-chips";
 import { JobCard, JobCardList } from "@/components/jobs/job-card";
 import { fieldCounts, inField } from "@/components/jobs/job-card-info";
 import { JOB_AREAS, jobArea, type JobAreaKey } from "@/components/jobs/job-area";
-import { JobsBoardArt } from "@/components/site/jobs-board-art";
+import { ConvergeArt } from "@/components/site/converge-art";
 import { FieldTiles, HowItWorks, LandingFaq, ProofLine, faqJsonLd } from "@/components/site/landing-sections";
 import { siteButton } from "@/components/site/site-button";
 import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
@@ -97,8 +97,8 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
           </div>
           <ProofLine roles={searched.length} fields={fieldsTotal} />
         </div>
-        {/* Six fields, one board of open roles. */}
-        <JobsBoardArt className="mx-auto h-auto w-full max-w-md lg:col-span-5 lg:max-w-none" />
+        {/* Many experts, one better model (14 Dec 2026: an abstract drawing). */}
+        <ConvergeArt className="mx-auto h-auto w-full max-w-md lg:col-span-5 lg:max-w-none" />
       </section>
 
       <FieldTiles counts={areaCounts} active={area} hrefFor={(a) => boardHref(q, a, "")} />
