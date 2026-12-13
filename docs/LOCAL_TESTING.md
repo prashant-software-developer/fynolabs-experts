@@ -109,6 +109,7 @@ To look at these screens without the real database, use the smoke test above (`H
 | Learn | Mark a lesson as done: the page comes back at the lesson, not the top. |
 | Phone width | An offer's "Review and sign" sits under the text; the CV box shows its whole hint. |
 | Job cards (9 Dec) | The board, Jobs, a job's Similar roles, Home → Saved and Invited all show the same card: icon, title, badges (Applied, New, Closes in…), facts, summary, skills, View role. Click a field chip: the list narrows and the counts match. No sparkle icons anywhere. |
+| Landing page (14 Dec) | Signed out, open `/`: hero with "Create your profile" first and a fact line (roles, fields, remote, free to apply); Browse by field tiles (click one: the list narrows, click again to clear); How it works (4 steps); Questions, answered (open and close a question). |
 | Four ways to stay in the loop (9 Dec) | At the bottom of the board and of Home: the loop drawing above or beside the four rows; hover a row and its node turns blue. The WhatsApp row opens chat.whatsapp.com/LHOcrdh…. |
 
 ## The automated tests

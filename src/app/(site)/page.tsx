@@ -10,7 +10,9 @@ import { brandJsonLd, jsonLdHtml } from "@/lib/seo/brand";
 import { FieldChips } from "@/components/jobs/field-chips";
 import { JobCard, JobCardList } from "@/components/jobs/job-card";
 import { fieldCounts, inField } from "@/components/jobs/job-card-info";
+import { JOB_AREAS, jobArea, type JobAreaKey } from "@/components/jobs/job-area";
 import { JobsBoardArt } from "@/components/site/jobs-board-art";
+import { FieldTiles, HowItWorks, LandingFaq, ProofLine, faqJsonLd } from "@/components/site/landing-sections";
 import { siteButton } from "@/components/site/site-button";
 import { StayInTheLoop, stayInTheLoopWays } from "@/components/site/stay-in-the-loop";
 import { buttonClass } from "@/components/ui/button";
@@ -34,14 +36,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** The board's own address for a search and a field, so the filters keep each other. */
-function boardHref(q: string, field: string): string {
+/** The board's own address for a search, an area (Browse by field) and a field chip, so the filters keep each other. */
+function boardHref(q: string, area: string, field: string): string {
   const p = new URLSearchParams();
   if (q) p.set("q", q);
+  if (area) p.set("area", area);
   if (field) p.set("domain", field);
   const s = p.toString();
-  return s ? `/?${s}` : "/";
+  return `${s ? `/?${s}` : "/"}#roles`;
 }
+
+const AREA_KEYS = new Set<string>(JOB_AREAS.map((a) => a.key));
 
 /**
  * The public job board, laid out like the FynoLabs website's /jobs page: a hero with the field-to-board
@@ -53,37 +58,50 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const q = one(sp.q).slice(0, 100);
   const domain = one(sp.domain).slice(0, 60);
+  const rawArea = one(sp.area);
+  const area = AREA_KEYS.has(rawArea) ? rawArea : "";
   const db = await getDb();
-  // The search first; the field is applied after it, so each filter shows how many roles it leaves.
+  // The search first, then the area tile, then the field chip, so each filter shows how many roles it leaves.
   const searched = (await listPublicJobs(db, { q })).map(toPublicJob);
-  const counts = fieldCounts(searched);
-  const jobs = inField(searched, domain);
-  const filtered = Boolean(q || domain);
+  const areaCounts: Partial<Record<JobAreaKey, number>> = {};
+  for (const j of searched) {
+    const k = jobArea(j).key;
+    areaCounts[k] = (areaCounts[k] ?? 0) + 1;
+  }
+  const inArea = area ? searched.filter((j) => jobArea(j).key === area) : searched;
+  const counts = fieldCounts(inArea);
+  const jobs = inField(inArea, domain);
+  const filtered = Boolean(q || domain || area);
+  const fieldsTotal = fieldCounts(searched).filter((c) => !/^other$/i.test(c.field)).length;
   const now = Date.now();
   const base = await siteUrl();
   return (
     <div className="space-y-16 sm:space-y-20">
       {/* One brand with fynolabs.si: the same Organization (@id) and profiles, and this site named "FynoLabs Experts". */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(brandJsonLd(base)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd()) }} />
       <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-7">
           <p className="eyebrow text-muted-foreground">FynoLabs Experts · Jobs</p>
           <h1 className="mt-6 max-w-3xl text-[clamp(2.125rem,1.6rem+2.4vw,3.25rem)] leading-[1.02] font-light text-foreground sm:mt-8">Remote AI training jobs we are hiring for.</h1>
           <p className="mt-6 max-w-2xl text-body-lg text-muted-foreground sm:mt-8">
-            Remote AI training and evaluation work for engineers, scientists and domain experts: software, medicine, law, finance, STEM and languages.
+            Use your expertise to train and test frontier AI models. Remote project work for engineers, scientists and professionals in software, medicine, law, finance, STEM and languages.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-10">
-            <a href="#roles" className={siteButton("primary")}>
-              Browse all roles {btnArrow}
-            </a>
-            <Link href="/join?mode=signup" className={siteButton("secondary")}>
+            <Link href="/join?mode=signup" className={siteButton("primary")}>
               Create your profile {btnArrow}
             </Link>
+            <a href="#roles" className={siteButton("secondary")}>
+              Browse open roles {btnArrow}
+            </a>
           </div>
+          <ProofLine roles={searched.length} fields={fieldsTotal} />
         </div>
         {/* Six fields, one board of open roles. */}
         <JobsBoardArt className="mx-auto h-auto w-full max-w-md lg:col-span-5 lg:max-w-none" />
       </section>
+
+      <FieldTiles counts={areaCounts} active={area} hrefFor={(a) => boardHref(q, a, "")} />
 
       <section id="roles" className="scroll-mt-24" aria-label="Open roles">
         <form method="get" action="/#roles" role="search" className="flex flex-col gap-2 sm:flex-row">
@@ -92,11 +110,12 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input name="q" defaultValue={q} placeholder="Search by role or skill, e.g. Rust, mathematics" className="control h-12 pl-10" />
           </label>
+          {area ? <input type="hidden" name="area" value={area} /> : null}
           {domain ? <input type="hidden" name="domain" value={domain} /> : null}
           <button className={siteButton("secondary")}>Search</button>
         </form>
 
-        <FieldChips className="mt-4" counts={counts} total={searched.length} active={domain} hrefFor={(f) => boardHref(q, f)} />
+        <FieldChips className="mt-4" counts={counts} total={inArea.length} active={domain} hrefFor={(f) => boardHref(q, area, f)} />
 
         <div className="mt-8 mb-4 flex items-baseline justify-between gap-4">
           <h2 className="eyebrow text-muted-foreground">
@@ -134,6 +153,9 @@ export default async function JobBoardPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </section>
+
+      <HowItWorks />
+      <LandingFaq />
 
       {/* The "Four ways to stay in the loop" email as a section (9 Dec 2026, Prashant); it took the place of
           "Not seeing your field?", whose line now sits in the first way. */}
