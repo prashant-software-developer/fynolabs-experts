@@ -4,12 +4,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
+import { ScrollFade } from "@/components/ui/scroll-fade";
 import { CountPill } from "@/components/ui/tabs";
 
 export function BoardScroller({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <div className="max-h-[calc(100vh-14rem)] overflow-auto" role="region" aria-label={label} tabIndex={label ? 0 : undefined}>
+    // The cut-off side fades, as on wide tables (14 Dec 2026 UI review: the last column was sliced mid-card).
+    <div className="relative max-h-[calc(100vh-14rem)] overflow-auto" role="region" aria-label={label} tabIndex={label ? 0 : undefined}>
       <div className="flex min-w-max items-start gap-4 p-4 sm:p-5">{children}</div>
+      <ScrollFade />
     </div>
   );
 }
@@ -52,7 +55,8 @@ export function BoardCard({ children, className, drag }: { children: ReactNode; 
 
 /** The bottom row of a card: owner on the left, due date on the right. */
 export function BoardCardFooter({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-6 items-center justify-between gap-2 text-[13px] text-muted-foreground">{children}</div>;
+  // Wraps instead of squeezing: a due chip and a stage select no longer clip each other.
+  return <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[13px] text-muted-foreground">{children}</div>;
 }
 
 export function BoardEmpty({ children = "Nothing here" }: { children?: ReactNode }) {

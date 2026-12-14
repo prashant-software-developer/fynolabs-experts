@@ -16,7 +16,8 @@ import { SubmitButton } from "@/components/ui/client";
 import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback";
 import { PageHeader, Section, Stack } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { deleteCourseForm, deleteLessonForm, setPublishedForm } from "../actions";
 import { CourseForm } from "../course-form";
 import { LessonForm } from "../lesson-form";
@@ -124,20 +125,22 @@ export default async function AdminCoursePage({ params, searchParams }: { params
                 <Th>Lesson</Th>
                 <Th>Kind</Th>
                 <Th className="text-right">Minutes</Th>
-                <Th>Content</Th>
+                <Th className={showFrom.xl}>Content</Th>
               </THead>
               <TBody>
                 {lessons.map((l) => (
                   <tr key={l.id} className="row-hover relative">
                     <Td className="tabular text-right text-muted-foreground">{l.position}</Td>
-                    <Td className=".5">
-                      <RowLink href={hrefWith(base, sp, { lesson: l.id, ok: null, error: null })} className="block max-w-96 truncate">
+                    <Td>
+                      <RowLink href={hrefWith(base, sp, { lesson: l.id, ok: null, error: null })} className="line-clamp-2 max-w-sm min-w-48" title={l.title}>
                         {l.title}
                       </RowLink>
                     </Td>
                     <Td>{lessonKindLabel(l.kind)}</Td>
                     <Td className="tabular text-right">{l.minutes ?? "–"}</Td>
-                    <Td className="max-w-72 truncate text-muted-foreground">{contentOf(l)}</Td>
+                    <Td className={cn("text-muted-foreground", showFrom.xl)}>
+                      <span className="block max-w-72 truncate">{contentOf(l)}</span>
+                    </Td>
                   </tr>
                 ))}
               </TBody>

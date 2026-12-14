@@ -99,19 +99,32 @@ export function StatusBadge({ value, prefix }: { value: string | null | undefine
 }
 
 /** Skills and tags. `oneLine`: never wraps; the rest is "+n" and the full list is in the tooltip. */
-export function Chips({ items, max = 6, tone = "outline", oneLine }: { items: string[]; max?: number; tone?: Tone; oneLine?: boolean }) {
+export function Chips({ items, max = 6, tone = "outline", oneLine, budget = 18 }: { items: string[]; max?: number; tone?: Tone; oneLine?: boolean; budget?: number }) {
   if (!items.length) return <span className="text-muted-foreground/70">–</span>;
-  const shown = items.slice(0, max);
+  let shown = items.slice(0, max);
+  if (oneLine) {
+    // One line: whole chips that fit about `budget` characters, then "+N" (14 Dec 2026 UI review: every
+    // chip used to share the cell, so the second and third showed 2-3 letters, "IC…"). The first chip
+    // always shows and the last one shown may still end in "…".
+    const fit: string[] = [];
+    let used = 0;
+    for (const s of shown) {
+      const need = s.length + 3;
+      if (fit.length && used + need > budget) break;
+      fit.push(s);
+      used += need;
+    }
+    shown = fit;
+  }
+  const rest = items.length - shown.length;
   return (
-    <span className={cn("gap-1", oneLine ? "flex w-full max-w-full flex-nowrap items-center overflow-hidden" : "inline-flex flex-wrap")} title={items.length > max || oneLine ? items.join(", ") : undefined}>
+    <span className={cn("gap-1", oneLine ? "flex w-full max-w-full flex-nowrap items-center overflow-hidden" : "inline-flex flex-wrap")} title={rest > 0 || oneLine ? items.join(", ") : undefined}>
       {shown.map((s, i) => (
-        // One line (a block-level row, so the % below resolves): the first chip keeps its width up to
-        // 60% of the cell, the next ones take what is left and end in "...".
-        <Badge key={s} tone={tone === "neutral" ? "outline" : tone} className={cn("font-normal", oneLine && (i === 0 ? "max-w-[60%] shrink-0" : "min-w-0 shrink"))}>
+        <Badge key={s} tone={tone === "neutral" ? "outline" : tone} className={cn("font-normal", oneLine && (i === shown.length - 1 ? "min-w-0 shrink" : "shrink-0"))}>
           {oneLine ? <span className="min-w-0 truncate">{s}</span> : s}
         </Badge>
       ))}
-      {items.length > max ? <span className="shrink-0 self-center text-xs text-muted-foreground">+{items.length - max}</span> : null}
+      {rest > 0 ? <span className="shrink-0 self-center text-xs text-muted-foreground">+{rest}</span> : null}
     </span>
   );
 }

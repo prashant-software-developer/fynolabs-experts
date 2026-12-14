@@ -51,7 +51,7 @@ import { FileForm } from "@/components/ui/file-form";
 import { Field, FieldRow, Input, Select, Textarea, Checkbox } from "@/components/ui/field";
 import { DefinitionList, PageHeader, Section, Stack } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showInBox, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { FieldGroup, FieldSearch } from "@/components/record/client";
 import { GroupExtra, Prop, RecordCenter, RecordFields, RecordIdentity, RecordLayout, SideBlock, SideCounts, SideItem, quickAction } from "@/components/record/panels";
@@ -380,7 +380,7 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
               ))}
           </ul>
         ) : (
-          <p className="text-[13px] text-muted-foreground">No documents yet.</p>
+          <EmptyState title="No documents yet" padded={false} />
         )}
       </SideBlock>
       <SideBlock title="At a glance">
@@ -403,13 +403,13 @@ export default async function ExpertPage({ params, searchParams }: { params: Pro
       tabs={
         <Tabs
           tabs={[
-            { href: tabHref("activity"), label: "Activity", active: tab === "activity", count: timeline.length },
-            { href: tabHref("pipelines"), label: "Pipelines", active: tab === "pipelines", count: pipes.length },
-            { href: tabHref("documents"), label: "Documents", active: tab === "documents", count: liveDocs },
-            { href: tabHref("referrals"), label: "Referrals", active: tab === "referrals", count: refs.length },
+            { href: tabHref("activity"), label: "Activity", active: tab === "activity", count: timeline.length || undefined },
+            { href: tabHref("pipelines"), label: "Pipelines", active: tab === "pipelines", count: pipes.length || undefined },
+            { href: tabHref("documents"), label: "Documents", active: tab === "documents", count: liveDocs || undefined },
+            { href: tabHref("referrals"), label: "Referrals", active: tab === "referrals", count: refs.length || undefined },
             { href: tabHref("earnings"), label: "Earnings", active: tab === "earnings" },
-            { href: tabHref("applications"), label: "Applications", active: tab === "applications", count: hubApps.length },
-            { href: tabHref("work"), label: "Submissions", active: tab === "work", count: subs.length + plcs.length },
+            { href: tabHref("applications"), label: "Applications", active: tab === "applications", count: hubApps.length || undefined },
+            { href: tabHref("work"), label: "Submissions", active: tab === "work", count: subs.length + plcs.length || undefined },
           ]}
         />
       }
@@ -782,9 +782,9 @@ function DocumentsTab({ id, docs, user }: { id: string; docs: Awaited<ReturnType
         <Table>
           <THead>
             <Th>Document</Th>
-            <Th>Job</Th>
+            <Th className={showInBox["2xl"]}>Job</Th>
             <Th>Status</Th>
-            <Th>Sent</Th>
+            <Th className={showInBox["3xl"]}>Sent</Th>
             <Th>Signed</Th>
             <Th>Files</Th>
           </THead>
@@ -792,10 +792,14 @@ function DocumentsTab({ id, docs, user }: { id: string; docs: Awaited<ReturnType
             {docs.map((d) => (
               <Tr key={d.id} className={d.status === "void" ? "opacity-60" : undefined}>
                 <Td>
-                  <div className="font-medium text-foreground">{d.title}</div>
+                  <div className="line-clamp-2 max-w-64 min-w-32 font-medium text-foreground" title={d.title}>
+                    {d.title}
+                  </div>
                   <div className="text-[13px] text-muted-foreground">{DOCUMENT_KIND_LABELS[d.kind as keyof typeof DOCUMENT_KIND_LABELS] ?? d.kind}</div>
                 </Td>
-                <Td className="text-muted-foreground">{d.jobTitle ?? "Not tied to a job"}</Td>
+                <Td className={cn("text-muted-foreground", showInBox["2xl"])}>
+                  <span className="line-clamp-2 max-w-56">{d.jobTitle ?? "Not tied to a job"}</span>
+                </Td>
                 <Td>
                   {manage ? (
                     <form action={changeDocumentStatus}>
@@ -813,9 +817,9 @@ function DocumentsTab({ id, docs, user }: { id: string; docs: Awaited<ReturnType
                     <MapBadge value={d.status} labels={DOCUMENT_STATUS_LABELS} tones={DOCUMENT_STATUS_TONE} />
                   )}
                 </Td>
-                <Td className="whitespace-nowrap">{fmtDate(d.sentAt)}</Td>
+                <Td className={cn("whitespace-nowrap", showInBox["3xl"])}>{fmtDate(d.sentAt)}</Td>
                 <Td className="whitespace-nowrap">{fmtDate(d.signedAt)}</Td>
-                <Td className="text-small">
+                <Td className="text-small whitespace-nowrap">
                   {download && d.fileId ? (
                     <a href={`/api/files/${d.fileId}`} className="text-primary hover:underline">
                       Open
@@ -863,17 +867,19 @@ function ReferralsTab({ id, refs, user }: { id: string; refs: Awaited<ReturnType
             <Th>How</Th>
             <Th>Outcome</Th>
             <Th>Sent</Th>
-            <Th className="text-right">Opens / clicks</Th>
-            <Th>By</Th>
+            <Th className={showInBox["3xl"]}>Opens / clicks</Th>
+            <Th className={showInBox["2xl"]}>By</Th>
           </THead>
           <TBody>
             {refs.map((r) => (
               <Tr key={r.id}>
                 <Td>
-                  <div className="font-medium text-foreground">{r.platform}</div>
+                  <div className="max-w-48 truncate font-medium text-foreground" title={r.platform ?? undefined}>
+                    {r.platform}
+                  </div>
                   {r.projectCode ? <div className="text-[13px] text-muted-foreground">{r.projectCode}</div> : null}
                 </Td>
-                <Td>{REFERRAL_METHOD_LABELS[r.method as keyof typeof REFERRAL_METHOD_LABELS] ?? r.method}</Td>
+                <Td className="whitespace-nowrap">{REFERRAL_METHOD_LABELS[r.method as keyof typeof REFERRAL_METHOD_LABELS] ?? r.method}</Td>
                 <Td>
                   {manage ? (
                     <form action={changeReferralOutcome}>
@@ -892,10 +898,10 @@ function ReferralsTab({ id, refs, user }: { id: string; refs: Awaited<ReturnType
                   )}
                 </Td>
                 <Td className="whitespace-nowrap">{fmtDate(r.sentAt)}</Td>
-                <Td className="tabular text-right">
+                <Td className={cn("tabular whitespace-nowrap", showInBox["3xl"])}>
                   {r.openCount} / {r.clickCount}
                 </Td>
-                <Td className="text-[13px] text-muted-foreground">{r.submittedBy ?? "–"}</Td>
+                <Td className={cn("text-[13px] text-muted-foreground", showInBox["2xl"])}>{r.submittedBy ?? "–"}</Td>
               </Tr>
             ))}
           </TBody>
@@ -920,25 +926,25 @@ async function EarningsTab({ id, user }: { id: string; user: CurrentUser }) {
           <Table>
             <THead>
               <Th>Platform</Th>
-              <Th>Agency</Th>
+              <Th className={showInBox["2xl"]}>Agency</Th>
               <Th>Project</Th>
               <Th>Status</Th>
               <Th>Started</Th>
-              <Th>Ended</Th>
-              {money ? <Th className="text-right">Commission</Th> : null}
+              <Th className={showInBox["2xl"]}>Ended</Th>
+              {money ? <Th className={showInBox["3xl"]}>Commission</Th> : null}
             </THead>
             <TBody>
               {engs.map((g) => (
                 <Tr key={g.id}>
                   <Td className="font-medium text-foreground">{g.platform}</Td>
-                  <Td>{g.agency ?? "–"}</Td>
+                  <Td className={showInBox["2xl"]}>{g.agency ?? "–"}</Td>
                   <Td>{g.project ?? "–"}</Td>
                   <Td>
                     <StatusBadge value={g.status} />
                   </Td>
-                  <Td>{fmtDate(g.startedOn)}</Td>
-                  <Td>{fmtDate(g.endedOn)}</Td>
-                  {money ? <Td className="tabular text-right">{g.commissionPercent != null ? `${g.commissionPercent}%` : "–"}</Td> : null}
+                  <Td className="whitespace-nowrap">{fmtDate(g.startedOn)}</Td>
+                  <Td className={cn("whitespace-nowrap", showInBox["2xl"])}>{fmtDate(g.endedOn)}</Td>
+                  {money ? <Td className={cn("tabular", showInBox["3xl"])}>{g.commissionPercent != null ? `${g.commissionPercent}%` : "–"}</Td> : null}
                 </Tr>
               ))}
             </TBody>
@@ -955,7 +961,7 @@ async function EarningsTab({ id, user }: { id: string; user: CurrentUser }) {
             <THead>
               <Th>Month</Th>
               <Th>Platform</Th>
-              <Th>Project</Th>
+              <Th className={showInBox["2xl"]}>Project</Th>
               <Th className="text-right">Gross (INR)</Th>
               <Th className="text-right">Commission (INR)</Th>
             </THead>
@@ -964,9 +970,9 @@ async function EarningsTab({ id, user }: { id: string; user: CurrentUser }) {
                 <Tr key={r.id}>
                   <Td>{r.month.slice(0, 7)}</Td>
                   <Td>{r.platform}</Td>
-                  <Td>{r.project ?? "–"}</Td>
-                  <Td className="tabular text-right">{Number(r.grossInr).toLocaleString("en-IN")}</Td>
-                  <Td className="tabular text-right">
+                  <Td className={showInBox["2xl"]}>{r.project ?? "–"}</Td>
+                  <Td className="tabular whitespace-nowrap">{Number(r.grossInr).toLocaleString("en-IN")}</Td>
+                  <Td className="tabular whitespace-nowrap">
                     {Number(r.commissionInr).toLocaleString("en-IN")}
                     {r.commissionPercent != null ? <span className="text-[13px] text-muted-foreground"> ({r.commissionPercent}%)</span> : null}
                   </Td>
@@ -996,26 +1002,28 @@ async function ApplicationsTab({ e, apps }: { e: ExpertRow; apps: Awaited<Return
             <THead>
               <Th>Job</Th>
               <Th>Pipeline stage</Th>
-              <Th>Status</Th>
+              <Th className={showInBox["3xl"]}>Status</Th>
               <Th>Next action</Th>
-              <Th>Applied</Th>
+              <Th className={showInBox["2xl"]}>Applied</Th>
             </THead>
             <TBody>
               {apps.map((a) => (
                 <Tr key={a.id}>
                   <Td>
-                    <Link href={`/admin/jobs/${a.jobId}?tab=applicants&app=${a.id}`} className="font-medium text-foreground hover:text-primary">
+                    <Link href={`/admin/jobs/${a.jobId}?tab=applicants&app=${a.id}`} className="line-clamp-2 max-w-64 min-w-36 font-medium text-foreground hover:text-primary" title={a.jobTitle ?? undefined}>
                       {a.jobTitle}
                     </Link>
                   </Td>
                   <Td className="whitespace-nowrap">
                     <StageBar stage={a.stage} />
                   </Td>
-                  <Td>
+                  <Td className={showInBox["3xl"]}>
                     <StatusBadge value={a.status} />
                   </Td>
-                  <Td className="text-[13px] text-muted-foreground">{[a.nextAction, a.nextActionDue ? `by ${fmtDate(a.nextActionDue)}` : null].filter(Boolean).join(" ") || "–"}</Td>
-                  <Td className="whitespace-nowrap">{fmtDate(a.createdAt)}</Td>
+                  <Td className="text-[13px] text-muted-foreground">
+                    <span className="line-clamp-2 max-w-60 min-w-36">{[a.nextAction, a.nextActionDue ? `by ${fmtDate(a.nextActionDue)}` : null].filter(Boolean).join(" ") || "–"}</span>
+                  </Td>
+                  <Td className={cn("whitespace-nowrap", showInBox["2xl"])}>{fmtDate(a.createdAt)}</Td>
                 </Tr>
               ))}
             </TBody>
@@ -1092,10 +1100,10 @@ async function WorkTab({
         flush
         actions={
           options.length ? (
-            <form action={addSelectedToRequirement} className="flex items-center gap-2">
+            <form action={addSelectedToRequirement} className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <input type="hidden" name="ids" value={id} />
               <input type="hidden" name="returnTo" value={`/admin/experts/${id}?tab=work`} />
-              <Select name="requirementId" defaultValue="" options={options.map((r) => ({ value: r.req.id, label: `${r.req.title} · ${r.partnerName}` }))} placeholder="Add to requirement…" className="w-auto max-w-xs" aria-label="Requirement" />
+              <Select name="requirementId" defaultValue="" options={options.map((r) => ({ value: r.req.id, label: `${r.req.title} · ${r.partnerName}` }))} placeholder="Add to requirement…" className="min-w-0 flex-1 sm:w-auto sm:max-w-xs sm:flex-none" aria-label="Requirement" />
               <SubmitButton size="sm" variant="secondary">
                 Add
               </SubmitButton>
@@ -1107,27 +1115,33 @@ async function WorkTab({
           <Table>
             <THead>
               <Th>Requirement</Th>
-              <Th>Partner</Th>
+              <Th className={showInBox["2xl"]}>Partner</Th>
               <Th>Status</Th>
-              <Th>Score</Th>
+              <Th className={showInBox["3xl"]}>Score</Th>
               <Th>Submitted</Th>
-              <Th>Partner note</Th>
+              <Th className={showInBox["3xl"]}>Partner note</Th>
             </THead>
             <TBody>
               {subs.map((s) => (
                 <Tr key={s.sub.id}>
                   <Td>
-                    <Link href={`/admin/requirements/${s.sub.requirementId}?tab=submissions`} className="font-medium text-foreground hover:text-primary">
+                    <Link href={`/admin/requirements/${s.sub.requirementId}?tab=submissions`} className="line-clamp-2 max-w-64 min-w-36 font-medium text-foreground hover:text-primary" title={s.reqTitle ?? undefined}>
                       {s.reqTitle}
                     </Link>
                   </Td>
-                  <Td>{s.partnerName}</Td>
+                  <Td className={showInBox["2xl"]}>
+                    <span className="block max-w-40 truncate" title={s.partnerName ?? undefined}>
+                      {s.partnerName}
+                    </span>
+                  </Td>
                   <Td>
                     <StatusBadge value={s.sub.status} />
                   </Td>
-                  <Td className="tabular">{s.sub.score ?? "–"}</Td>
-                  <Td>{fmtDate(s.sub.submittedAt)}</Td>
-                  <Td className="max-w-xs text-[13px] text-muted-foreground">{s.sub.partnerNote ?? "–"}</Td>
+                  <Td className={cn("tabular", showInBox["3xl"])}>{s.sub.score ?? "–"}</Td>
+                  <Td className="whitespace-nowrap">{fmtDate(s.sub.submittedAt)}</Td>
+                  <Td className={cn("text-[13px] text-muted-foreground", showInBox["3xl"])}>
+                    <span className="line-clamp-2 max-w-xs">{s.sub.partnerNote ?? "–"}</span>
+                  </Td>
                 </Tr>
               ))}
             </TBody>
@@ -1151,27 +1165,31 @@ async function WorkTab({
           <Table>
             <THead>
               <Th>Project</Th>
-              <Th>Partner</Th>
+              <Th className={showInBox["2xl"]}>Partner</Th>
               <Th>Status</Th>
               <Th>Start</Th>
-              <Th className="text-right">Hours / tasks</Th>
-              {money ? <Th className="text-right">Earned by expert</Th> : null}
+              <Th className={showInBox["3xl"]}>Hours / tasks</Th>
+              {money ? <Th>Earned by expert</Th> : null}
             </THead>
             <TBody>
               {plcs.map((p) => (
                 <Tr key={p.p.id}>
                   <Td>
-                    <Link href={`/admin/placements/${p.p.id}`} className="font-medium text-foreground hover:text-primary">
+                    <Link href={`/admin/placements/${p.p.id}`} className="line-clamp-2 max-w-64 min-w-36 font-medium text-foreground hover:text-primary" title={p.p.projectName ?? undefined}>
                       {p.p.projectName}
                     </Link>
                   </Td>
-                  <Td>{p.partnerName}</Td>
+                  <Td className={showInBox["2xl"]}>
+                    <span className="block max-w-40 truncate" title={p.partnerName ?? undefined}>
+                      {p.partnerName}
+                    </span>
+                  </Td>
                   <Td>
                     <StatusBadge value={p.p.status} />
                   </Td>
-                  <Td>{fmtDate(p.p.startDate)}</Td>
-                  <Td className="tabular text-right">{p.p.basis === "per_task" ? `${p.p.tasksAccepted ?? 0} tasks` : `${p.p.hoursApproved ?? 0} h`}</Td>
-                  {money ? <Td className="tabular text-right">{formatMoney(computeMoney(p.p).earned, p.p.currency)}</Td> : null}
+                  <Td className="whitespace-nowrap">{fmtDate(p.p.startDate)}</Td>
+                  <Td className={cn("tabular whitespace-nowrap", showInBox["3xl"])}>{p.p.basis === "per_task" ? `${p.p.tasksAccepted ?? 0} tasks` : `${p.p.hoursApproved ?? 0} h`}</Td>
+                  {money ? <Td className="tabular whitespace-nowrap">{formatMoney(computeMoney(p.p).earned, p.p.currency)}</Td> : null}
                 </Tr>
               ))}
             </TBody>

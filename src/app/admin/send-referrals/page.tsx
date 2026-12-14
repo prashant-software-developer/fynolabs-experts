@@ -126,8 +126,9 @@ export default async function SendReferralsPage({ searchParams }: { searchParams
               {preselected.length ? <input type="hidden" name="ids" value={preselected.join(",")} /> : null}
               {projectId ? <input type="hidden" name="project" value={projectId} /> : null}
               <SearchField defaultValue={q} placeholder="Search people" label="Search people" />
-              <Select name="group" defaultValue={groupId} options={groups.map((g) => ({ value: g.id, label: `${g.name} · ${g.members}` }))} placeholder="No group" className="w-auto" aria-label="Group" />
-              <Select name="platform" defaultValue={platformId} options={platformList.map((p) => ({ value: p.id, label: p.name }))} placeholder="Platform for the preview" className="w-auto" aria-label="Platform" />
+              {/* max-w-full: on a phone a long option ran the select past the card's edge. */}
+              <Select name="group" defaultValue={groupId} options={groups.map((g) => ({ value: g.id, label: `${g.name} · ${g.members}` }))} placeholder="No group" className="w-auto max-w-full min-w-0" aria-label="Group" />
+              <Select name="platform" defaultValue={platformId} options={platformList.map((p) => ({ value: p.id, label: p.name }))} placeholder="Platform for the preview" className="w-auto max-w-full min-w-0" aria-label="Platform" />
               <Button type="submit" variant="secondary">
                 Find
               </Button>

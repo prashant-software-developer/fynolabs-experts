@@ -16,7 +16,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/client";
 import { FlashFromParams } from "@/components/ui/feedback";
-import { FactsBar, PageHeader } from "@/components/ui/layout";
+import { FactName, FactsBar, PageHeader } from "@/components/ui/layout";
 import { Tabs } from "@/components/ui/tabs";
 import { setJobSharing } from "../actions";
 import { ApplicantsTab, DetailsTab, FormTab, MatchesTab, ShareTab } from "./tabs";
@@ -102,9 +102,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       <FactsBar
         items={[
           { label: "Applicants", value: <span className="tabular">{applicants}</span>, hint: counts.new ? `${counts.new} new` : "None new", href: `${base}?tab=applicants` },
-          { label: "Partner (internal)", value: partnerName ? <span className="inline-flex min-w-0 items-center gap-2"><OrgLogo name={partnerName} size={22} /><span className="truncate">{partnerName}</span></span> : null },
-          { label: "Requirement", value: requirementTitle ? <span className="truncate">{requirementTitle}</span> : null, href: job.requirementId && requirementTitle ? `/admin/requirements/${job.requirementId}` : undefined },
-          { label: "Closes", value: job.closesOn ? fmtDate(job.closesOn) : null, hint: job.closesOn ? undefined : "No closing date" },
+          { label: "Partner (internal)", value: partnerName ? <FactName media={<OrgLogo name={partnerName} size={22} />} name={partnerName} /> : null },
+          { label: "Requirement", value: requirementTitle ?? null, href: job.requirementId && requirementTitle ? `/admin/requirements/${job.requirementId}` : undefined },
+          { label: "Closes", value: job.closesOn ? fmtDate(job.closesOn) : "No closing date" },
         ]}
       />
       <Tabs

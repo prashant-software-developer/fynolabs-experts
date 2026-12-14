@@ -41,7 +41,7 @@ export function FilePicker({ name, accept, label, hint, id, invalid, disabled }:
         take(f);
       }}
       className={cn(
-        "flex min-w-0 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-background px-3 py-3 transition-colors hover:border-foreground/25 hover:bg-secondary/40 focus-within:border-ring",
+        "relative flex min-w-0 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-background px-3 py-3 transition-colors hover:border-foreground/25 hover:bg-secondary/40 focus-within:border-ring",
         invalid || problem ? "border-destructive" : "border-input",
         over && "border-primary bg-primary/[0.04]",
         disabled && "pointer-events-none opacity-60",
@@ -58,7 +58,7 @@ export function FilePicker({ name, accept, label, hint, id, invalid, disabled }:
             {problem}
           </span>
         ) : (
-          <span className="block truncate text-xs text-muted-foreground">{file ? `${bytes(file.size)} · ready` : hint}</span>
+          <span className="block text-xs break-words text-muted-foreground">{file ? `${bytes(file.size)} · ready` : hint}</span>
         )}
       </span>
       <span className="hidden shrink-0 text-[13px] font-medium text-primary sm:inline">{file ? "Change" : "Choose file"}</span>

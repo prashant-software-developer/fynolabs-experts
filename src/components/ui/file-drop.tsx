@@ -50,7 +50,7 @@ export function FileDrop({ name, accept, label, hint, submitLabel, pendingText =
         take(f);
       }}
       className={cn(
-        "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-background px-3 py-3 transition-colors hover:border-foreground/25 hover:bg-secondary/40 focus-within:border-ring",
+        "relative flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-background px-3 py-3 transition-colors hover:border-foreground/25 hover:bg-secondary/40 focus-within:border-ring",
         problem ? "border-destructive" : "border-input",
         over && "border-primary bg-primary/[0.04]",
         pending && "pointer-events-none opacity-80",

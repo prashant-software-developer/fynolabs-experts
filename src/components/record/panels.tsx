@@ -9,7 +9,10 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
 
-const PANEL = "min-w-0 rounded-lg border border-border bg-card xl:rounded-none xl:border-0 xl:overflow-y-auto xl:overscroll-contain";
+// `relative`: each scrolling panel is the containing block of anything absolutely placed inside it.
+// Without it a hidden file input (sr-only, absolute) in the left panel was placed against the page
+// and stretched it 1,300px below the panels into blank white (14 Dec 2026 UI review).
+const PANEL = "relative min-w-0 rounded-lg border border-border bg-card xl:rounded-none xl:border-0 xl:overflow-y-auto xl:overscroll-contain";
 
 export function RecordLayout({ left, center, right }: { left: ReactNode; center: ReactNode; right: ReactNode }) {
   return (
@@ -17,7 +20,7 @@ export function RecordLayout({ left, center, right }: { left: ReactNode; center:
       <aside aria-label="Fields" className={cn(PANEL, "xl:border-r xl:border-border")}>
         {left}
       </aside>
-      <div className="min-w-0 xl:overflow-y-auto xl:overscroll-contain">{center}</div>
+      <div className="relative min-w-0 xl:overflow-y-auto xl:overscroll-contain">{center}</div>
       <aside aria-label="Up next and related" className={cn(PANEL, "xl:border-l xl:border-border")}>
         {right}
       </aside>
@@ -81,8 +84,11 @@ export const quickAction =
 export function RecordCenter({ tabs, children }: { tabs: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="xl:sticky xl:top-0 xl:z-10 xl:border-b xl:border-border xl:bg-canvas/95 xl:px-6 xl:backdrop-blur-sm [&>nav]:mb-4 xl:[&>nav]:mb-0 xl:[&>nav]:border-b-0">{tabs}</div>
-      <div className="space-y-5 xl:px-6 xl:py-6">{children}</div>
+      {/* Tighter tabs beside the two side panels (~570px at 1440), so more of them show before the fade;
+          tabs show no count when it is 0 (record pages). */}
+      <div className="xl:sticky xl:top-0 xl:z-10 xl:border-b xl:border-border xl:bg-canvas/95 xl:px-6 xl:backdrop-blur-sm [&>nav]:mb-4 xl:[&>nav]:mb-0 xl:[&>nav]:gap-5 xl:[&>nav]:border-b-0 2xl:[&>nav]:gap-6">{tabs}</div>
+      {/* @container: its tables show secondary columns by this panel's width (showInBox). */}
+      <div className="@container space-y-5 xl:px-6 xl:py-6">{children}</div>
     </div>
   );
 }
@@ -100,16 +106,26 @@ export function SideBlock({ title, action, children, className }: { title: strin
   );
 }
 
-/** A row in a right-panel block: an icon or avatar, a title (a link), one quiet line, something on the right. */
+/**
+ * A row in a right-panel block: an icon or avatar, a title (a link, up to two lines), one quiet line,
+ * then `aside` (a due date, a status) under them. On the right it left ~70px for the title beside an
+ * "Overdue · 12 Dec" chip ("Send the …", 14 Dec 2026 UI review).
+ */
 export function SideItem({ href, icon, title, sub, aside }: { href?: string; icon?: ReactNode; title: ReactNode; sub?: ReactNode; aside?: ReactNode }) {
   const body = (
     <>
       {icon ? <span className="mt-0.5 shrink-0">{icon}</span> : null}
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-[13px] text-foreground", href && "group-hover/item:text-primary")}>{title}</span>
-        {sub ? <span className="mt-0.5 block truncate text-xs text-muted-foreground">{sub}</span> : null}
+        <span className={cn("line-clamp-2 text-[13px] break-words text-foreground", href && "group-hover/item:text-primary")} title={typeof title === "string" ? title : undefined}>
+          {title}
+        </span>
+        {sub ? (
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={typeof sub === "string" ? sub : undefined}>
+            {sub}
+          </span>
+        ) : null}
+        {aside ? <span className="mt-1.5 flex">{aside}</span> : null}
       </span>
-      {aside ? <span className="shrink-0">{aside}</span> : null}
     </>
   );
   const cls = "group/item -mx-2 flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5";

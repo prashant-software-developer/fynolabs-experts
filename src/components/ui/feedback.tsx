@@ -45,8 +45,9 @@ function EmptyIllustration() {
 function MiniMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 overflow-visible" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" className="stroke-border" strokeDasharray="1.5 2.5" />
-      <circle cx="12" cy="12" r="5" className="stroke-border" />
+      {/* Grey rings strong enough to read as a mark, not a stray blue dot (14 Dec 2026 UI review). */}
+      <circle cx="12" cy="12" r="10" className="stroke-muted-foreground/40" strokeDasharray="1.5 2.5" />
+      <circle cx="12" cy="12" r="5" className="stroke-muted-foreground/45" />
       <circle cx="12" cy="12" r="2" className="fill-primary" />
     </svg>
   );

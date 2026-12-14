@@ -38,10 +38,13 @@ export function SlideOver({
           {media ? <div className="shrink-0">{media}</div> : null}
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="min-w-0 truncate text-xl font-normal tracking-[-0.01em] text-foreground">{title}</h2>
+              <h2 className="min-w-0 truncate text-xl font-normal tracking-[-0.01em] text-foreground" title={typeof title === "string" ? title : undefined}>
+                {title}
+              </h2>
               {addon}
             </div>
-            {subtitle ? <p className="truncate text-sm text-muted-foreground">{subtitle}</p> : null}
+            {/* Two lines: a one-line cut hid half of the New account instructions on phones. */}
+            {subtitle ? <p className="line-clamp-2 text-sm text-muted-foreground">{subtitle}</p> : null}
             {meta ? <div className="flex flex-wrap items-center gap-2 pt-2 text-sm text-foreground/80">{meta}</div> : null}
           </div>
           <Link
@@ -53,7 +56,7 @@ export function SlideOver({
             <X className="h-4 w-4" aria-hidden />
           </Link>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-6 md:px-8">{children}</div>
+        <div className="relative flex-1 overflow-y-auto overscroll-contain px-6 py-6 md:px-8">{children}</div>
         {footer ? <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-canvas px-6 py-4 md:px-8">{footer}</div> : null}
       </aside>
     </div>

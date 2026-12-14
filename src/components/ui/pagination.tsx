@@ -88,7 +88,7 @@ export function PageSummary({ total, page, pageSize, sizes, noun = "records" }: 
   return (
     <span className="flex items-center gap-3">
       <span className="tabular text-[13px] whitespace-nowrap text-muted-foreground">
-        Total <span className="text-foreground">{total.toLocaleString("en-GB")}</span> {noun}
+        Total <span className="text-foreground">{total.toLocaleString("en-GB")}</span> {total === 1 ? noun.replace(/s$/, "") : noun}
         <span className="max-sm:hidden">
           {" "}
           · Page {Math.min(page, pages)} of {pages}

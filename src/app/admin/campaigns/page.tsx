@@ -110,13 +110,15 @@ async function CampaignsTab({ sp, manage, approve }: { sp: SearchParams; manage:
               {rows.map((c) => (
                 <Tr key={c.id}>
                   <Td>
-                    <Link href={hrefWith("/admin/campaigns", sp, { c: c.id, ok: null, error: null })} scroll={false} className="font-medium text-foreground hover:text-primary">
+                    <Link href={hrefWith("/admin/campaigns", sp, { c: c.id, ok: null, error: null })} scroll={false} className="line-clamp-2 max-w-md min-w-48 font-medium text-foreground hover:text-primary" title={c.name}>
                       {c.name}
                     </Link>
                     {c.followUpAfterDays ? <div className="text-[13px] text-muted-foreground">Follow-up after {c.followUpAfterDays} days</div> : null}
                   </Td>
-                  <Td>{c.kind === "outreach" ? "Outreach" : "Update"}</Td>
-                  <Td className="text-muted-foreground">{c.jobTitle ?? (c.projectCode ? c.projectCode : "–")}</Td>
+                  <Td className="whitespace-nowrap">{c.kind === "outreach" ? "Outreach" : "Update"}</Td>
+                  <Td className="text-muted-foreground">
+                    <span className="line-clamp-2 max-w-56">{c.jobTitle ?? (c.projectCode ? c.projectCode : "–")}</span>
+                  </Td>
                   <Td className="tabular text-right">{c.recipientCount}</Td>
                   <Td className="whitespace-nowrap">{fmtDate(c.createdAt)}</Td>
                   <Td>

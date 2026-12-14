@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Briefcase, CalendarDays, CalendarPlus, ClipboardList, ExternalLink, FolderKanban, Globe, Pencil, Plus, Shuffle, UserRound, type LucideIcon } from "@/components/icons";
+import { Briefcase, CalendarDays, CalendarPlus, ClipboardList, FolderKanban, Globe, Pencil, Plus, Shuffle, UserRound, type LucideIcon } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { can, canSeeContact } from "@/lib/auth/permissions";
 import { requireSection } from "@/lib/auth/section-guard";
@@ -24,7 +24,8 @@ import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback"
 import { PageHeader, Section, Stack } from "@/components/ui/layout";
 import { Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showInBox, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { FieldGroup, FieldSearch } from "@/components/record/client";
 import { Prop, RecordCenter, RecordFields, RecordIdentity, RecordLayout, SideBlock, SideCounts, SideItem, quickAction } from "@/components/record/panels";
@@ -273,10 +274,10 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
       tabs={
         <Tabs
           tabs={[
-            { href: tabHref("activity"), label: "Activity", active: tab === "activity", count: log.length },
-            { href: tabHref("people"), label: "People", active: tab === "people", count: people.length },
-            { href: tabHref("calendar"), label: "Calendar", active: tab === "calendar", count: links.events.length },
-            { href: tabHref("linked"), label: "Jobs & projects", active: tab === "linked", count: links.jobs.length + links.projects.length + links.requirements.length },
+            { href: tabHref("activity"), label: "Activity", active: tab === "activity", count: log.length || undefined },
+            { href: tabHref("people"), label: "People", active: tab === "people", count: people.length || undefined },
+            { href: tabHref("calendar"), label: "Calendar", active: tab === "calendar", count: links.events.length || undefined },
+            { href: tabHref("linked"), label: "Jobs & projects", active: tab === "linked", count: links.jobs.length + links.projects.length + links.requirements.length || undefined },
           ]}
         />
       }
@@ -362,27 +363,35 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               <Table>
                 <THead>
                   <Th>Name</Th>
-                  <Th>Role</Th>
-                  <Th>Email</Th>
+                  <Th className={showInBox["3xl"]}>Role</Th>
+                  <Th className={showInBox["2xl"]}>Email</Th>
                   <Th>Stage</Th>
                   <Th>Follow-up</Th>
-                  <Th />
+                  <Th>
+                    <span className="sr-only">Unlink</span>
+                  </Th>
                 </THead>
                 <TBody>
                   {shownPeople.map((p) => (
                     <Tr key={p.id}>
                       <Td>
-                        <Link href={`/admin/leads?view=${p.id}`} className="flex items-center gap-3 font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/leads?view=${p.id}`} className="flex max-w-56 items-center gap-3 font-medium text-foreground hover:text-primary" title={p.name}>
                           <Initials name={p.name} />
-                          {p.name}
+                          <span className="min-w-0 truncate">{p.name}</span>
                         </Link>
                       </Td>
-                      <Td>{p.role ?? "–"}</Td>
-                      <Td>{p.email ?? "–"}</Td>
+                      <Td className={showInBox["3xl"]}>
+                        <span className="line-clamp-2 max-w-48">{p.role ?? "–"}</span>
+                      </Td>
+                      <Td className={showInBox["2xl"]}>
+                        <span className="block max-w-56 truncate" title={p.email ?? undefined}>
+                          {p.email ?? "–"}
+                        </span>
+                      </Td>
                       <Td>
                         <ContactStageChip stage={p.stage} />
                       </Td>
-                      <Td>
+                      <Td className="whitespace-nowrap">
                         <DueChip due={p.nextFollowUp} today={today} stage={p.stage === "won" || p.stage === "lost" ? "dropped" : undefined} />
                       </Td>
                       <Td className="text-right">
@@ -427,7 +436,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               <THead>
                 <Th>When</Th>
                 <Th>Event</Th>
-                <Th>Type</Th>
+                <Th className={showInBox["2xl"]}>Type</Th>
                 <Th>Status</Th>
               </THead>
               <TBody>
@@ -444,11 +453,11 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                       ) : null}
                     </Td>
                     <Td>
-                      <Link href={`/admin/calendar?event=${e.id}${e.eventDate ? `&date=${e.eventDate}` : ""}`} className="font-medium text-foreground hover:text-primary">
+                      <Link href={`/admin/calendar?event=${e.id}${e.eventDate ? `&date=${e.eventDate}` : ""}`} className="line-clamp-2 max-w-72 min-w-36 font-medium text-foreground hover:text-primary" title={e.title}>
                         {e.title}
                       </Link>
                     </Td>
-                    <Td>{crmLabel(e.kind, "calendar")}</Td>
+                    <Td className={cn("whitespace-nowrap", showInBox["2xl"])}>{crmLabel(e.kind, "calendar")}</Td>
                     <Td>
                       <StatusChip value={e.status} />
                     </Td>
@@ -457,16 +466,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               </TBody>
             </Table>
           ) : (
-            <EmptyState
-              title="Nothing on the calendar with this account."
-              action={
-                edit ? (
-                  <ButtonLink href={`/admin/calendar?new=1&company=${c.id}`} size="sm">
-                    New event
-                  </ButtonLink>
-                ) : undefined
-              }
-            />
+            <EmptyState title="Nothing on the calendar with this account." description={edit ? "Use New event to book a call, a meeting or a follow-up." : undefined} />
           )}
         </Section>
       ) : null}
@@ -479,24 +479,24 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 <THead>
                   <Th>Job</Th>
                   <Th>Status</Th>
-                  <Th>Visibility</Th>
-                  <Th className="text-right">Applicants</Th>
-                  <Th>Closes</Th>
+                  <Th className={showInBox["2xl"]}>Visibility</Th>
+                  <Th>Applicants</Th>
+                  <Th className={showInBox["xl"]}>Closes</Th>
                 </THead>
                 <TBody>
                   {links.jobs.map((j) => (
                     <Tr key={j.id}>
                       <Td>
-                        <Link href={`/admin/jobs/${j.id}`} className="font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/jobs/${j.id}`} className="line-clamp-2 max-w-72 min-w-36 font-medium text-foreground hover:text-primary" title={j.title}>
                           {j.title}
                         </Link>
                       </Td>
                       <Td>
                         <StatusBadge value={j.status} />
                       </Td>
-                      <Td>{label(j.visibility)}</Td>
-                      <Td className="tabular text-right">{j.applicants}</Td>
-                      <Td>{fmtDate(j.closesOn)}</Td>
+                      <Td className={showInBox["2xl"]}>{label(j.visibility)}</Td>
+                      <Td className="tabular">{j.applicants}</Td>
+                      <Td className={cn("whitespace-nowrap", showInBox["xl"])}>{fmtDate(j.closesOn)}</Td>
                     </Tr>
                   ))}
                 </TBody>
@@ -511,26 +511,26 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 <THead>
                   <Th>Project</Th>
                   <Th>Code</Th>
-                  <Th>Type</Th>
+                  <Th className={showInBox["2xl"]}>Type</Th>
                   <Th>Status</Th>
-                  <Th className="text-right">Target</Th>
+                  <Th className={showInBox["xl"]}>Target</Th>
                 </THead>
                 <TBody>
                   {links.projects.map((p) => (
                     <Tr key={p.id}>
                       <Td>
-                        <Link href={`/admin/projects/${p.id}`} className="font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/projects/${p.id}`} className="line-clamp-2 max-w-72 min-w-36 font-medium text-foreground hover:text-primary" title={p.name}>
                           {p.name}
                         </Link>
                       </Td>
                       <Td>
                         <code className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs">{p.code}</code>
                       </Td>
-                      <Td>{crmLabel(p.kind)}</Td>
+                      <Td className={cn("whitespace-nowrap", showInBox["2xl"])}>{crmLabel(p.kind)}</Td>
                       <Td>
                         <StatusChip value={p.status} />
                       </Td>
-                      <Td className="tabular text-right">{p.targetCount ?? "–"}</Td>
+                      <Td className={cn("tabular", showInBox["xl"])}>{p.targetCount ?? "–"}</Td>
                     </Tr>
                   ))}
                 </TBody>
@@ -552,15 +552,15 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                   {links.requirements.map((r) => (
                     <Tr key={r.id}>
                       <Td>
-                        <Link href={`/admin/requirements/${r.id}`} className="font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/requirements/${r.id}`} className="line-clamp-2 max-w-72 min-w-36 font-medium text-foreground hover:text-primary" title={r.title}>
                           {r.title}
                         </Link>
                       </Td>
                       <Td>
                         <StatusBadge value={r.status} />
                       </Td>
-                      <Td className="tabular text-right">{r.slots}</Td>
-                      <Td>{fmtDate(r.deadline)}</Td>
+                      <Td className="tabular">{r.slots}</Td>
+                      <Td className="whitespace-nowrap">{fmtDate(r.deadline)}</Td>
                     </Tr>
                   ))}
                 </TBody>
@@ -583,11 +583,6 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               <EmptyState title="No referrals for this account." padded={false} />
             )}
           </Section>
-          {c.website ? (
-            <a href={website ?? c.website} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-small text-primary hover:underline">
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden /> {c.domain ?? c.website}
-            </a>
-          ) : null}
         </Stack>
       ) : null}
     </RecordCenter>

@@ -35,7 +35,7 @@ import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback"
 import { Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { deleteListView, saveListView, updateListView } from "../list-view-actions";
 import { removeLead, saveLead, setLeadStage } from "./actions";
 import { bulkLeadsAction } from "./list-actions";
@@ -201,14 +201,20 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                           <span className="flex items-center gap-2.5">
                             <Avatar name={c.name} size="lg" />
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">{c.name}</span>
-                              <span className="block truncate text-[13px] text-muted-foreground">{c.role ?? "–"}</span>
+                              <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary" title={c.name}>
+                                {c.name}
+                              </span>
+                              <span className="block truncate text-[13px] text-muted-foreground" title={c.role ?? undefined}>
+                                {c.role ?? "–"}
+                              </span>
                             </span>
                           </span>
                           <BoardCardFooter>
                             <span className="flex min-w-0 items-center gap-1.5">
                               {c.companyId ? <OrgLogo name={c.companyName ?? ""} size={18} /> : null}
-                              <span className="truncate">{c.companyName ?? c.company ?? "No account"}</span>
+                              <span className="truncate" title={c.companyName ?? c.company ?? undefined}>
+                                {c.companyName ?? c.company ?? "No account"}
+                              </span>
                             </span>
                             {c.nextFollowUp ? <DueChip due={c.nextFollowUp} today={today} stage={stage === "won" || stage === "lost" ? "dropped" : undefined} /> : null}
                           </BoardCardFooter>
@@ -247,7 +253,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 ) : null}
                 <Th>Person</Th>
                 {shownCols.map((c) => (
-                  <Th key={c.id}>{c.label}</Th>
+                  <Th key={c.id} className={COL_FROM[c.id]}>
+                    {c.label}
+                  </Th>
                 ))}
               </THead>
               <TBody>
@@ -267,7 +275,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       </div>
                     </Td>
                     {shownCols.map((col) => (
-                      <LeadCell key={col.id} id={col.id} c={c} today={today} />
+                      <LeadCell key={col.id} id={col.id} c={c} today={today} hide={COL_FROM[col.id]} />
                     ))}
                   </tr>
                 ))}
@@ -333,12 +341,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function LeadCell({ id, c, today }: { id: string; c: ContactRow; today: string }) {
+// Secondary columns show from 1280/1536px so the default set fits beside the sidebar (14 Dec 2026 UI review).
+const COL_FROM: Record<string, string | undefined> = { role: showFrom["2xl"], source: showFrom["2xl"], kind: showFrom.xl, added: showFrom["2xl"], updated: showFrom["2xl"] };
+
+function LeadCell({ id, c, today, hide }: { id: string; c: ContactRow; today: string; hide?: string }) {
   const closed = c.stage === "won" || c.stage === "lost";
   switch (id) {
     case "role":
       return (
-        <Td>
+        <Td className={hide}>
           <span className="block max-w-36 truncate" title={c.role ?? undefined}>
             {c.role ?? <span className="text-muted-foreground/70">–</span>}
           </span>
@@ -346,11 +357,11 @@ function LeadCell({ id, c, today }: { id: string; c: ContactRow; today: string }
       );
     case "account":
       return (
-        <Td>
+        <Td className={hide}>
           {c.companyId ? (
-            <Link href={`/admin/accounts?view=${c.companyId}`} className="relative z-10 inline-flex max-w-52 items-center gap-2 hover:text-primary">
+            <Link href={`/admin/accounts?view=${c.companyId}`} className="relative z-10 inline-flex max-w-40 items-center gap-2 hover:text-primary 2xl:max-w-48" title={c.companyName ?? undefined}>
               <OrgLogo name={c.companyName ?? ""} size={22} />
-              <span className="truncate">{c.companyName}</span>
+              <span className="min-w-0 truncate">{c.companyName}</span>
             </Link>
           ) : (
             <span className="text-foreground/75">{c.company ?? <span className="text-muted-foreground/70">–</span>}</span>
@@ -359,15 +370,15 @@ function LeadCell({ id, c, today }: { id: string; c: ContactRow; today: string }
       );
     case "stage":
       return (
-        <Td>
+        <Td className={hide}>
           <ContactStageBar stage={c.stage} />
         </Td>
       );
     case "email":
       return (
-        <Td>
+        <Td className={hide}>
           <span className="flex items-center gap-2">
-            <span className="max-w-52 truncate">{c.email ?? <span className="text-muted-foreground/70">–</span>}</span>
+            <span className="max-w-48 truncate" title={c.email ?? undefined}>{c.email ?? <span className="text-muted-foreground/70">–</span>}</span>
             {c.profileUrl ? (
               <a href={c.profileUrl} target="_blank" rel="noreferrer noopener" className="relative z-10 text-muted-foreground hover:text-primary" aria-label={`Profile of ${c.name}`}>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -377,21 +388,21 @@ function LeadCell({ id, c, today }: { id: string; c: ContactRow; today: string }
         </Td>
       );
     case "kind":
-      return <Td className="whitespace-nowrap">{crmLabel(c.kind)}</Td>;
+      return <Td className={cn("whitespace-nowrap", hide)}>{crmLabel(c.kind)}</Td>;
     case "source":
-      return <Td className="whitespace-nowrap">{crmLabel(c.source)}</Td>;
+      return <Td className={cn("whitespace-nowrap", hide)}>{crmLabel(c.source)}</Td>;
     case "followUp":
       return (
-        <Td className="whitespace-nowrap">
+        <Td className={cn("whitespace-nowrap", hide)}>
           <DueChip due={c.nextFollowUp} today={today} stage={closed ? "dropped" : undefined} />
         </Td>
       );
     case "added":
-      return <Td className="whitespace-nowrap text-[13px] text-muted-foreground">{fmtDate(c.createdAt)}</Td>;
+      return <Td className={cn("whitespace-nowrap text-[13px] text-muted-foreground", hide)}>{fmtDate(c.createdAt)}</Td>;
     case "updated":
-      return <Td className="whitespace-nowrap text-[13px] text-muted-foreground">{ago(c.updatedAt)}</Td>;
+      return <Td className={cn("whitespace-nowrap text-[13px] text-muted-foreground", hide)}>{ago(c.updatedAt)}</Td>;
     default:
-      return <Td>–</Td>;
+      return <Td className={hide}>–</Td>;
   }
 }
 
@@ -477,8 +488,8 @@ function LeadPulse({ c, today, edit, here }: { c: ContactRow; today: string; edi
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-foreground/70 ring-1 ring-border">
           <CalendarClock className="h-4 w-4" aria-hidden />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Next follow-up</p>
+        <div className="min-w-0 flex-[1_1_8rem]">
+          <p className="text-xs font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase">Next follow-up</p>
           <div className="mt-1 text-sm">{c.nextFollowUp ? <DueChip due={c.nextFollowUp} today={today} stage={closed ? "dropped" : undefined} /> : <span className="text-muted-foreground">Not set</span>}</div>
         </div>
         {edit && !closed ? (

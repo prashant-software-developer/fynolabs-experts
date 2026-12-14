@@ -167,7 +167,8 @@ export function Popover({ className, children }: { className?: string; children:
       if (el?.open && e.target instanceof Node && el.contains(e.target)) window.setTimeout(() => (el.open = false), 0);
     };
     // Keep an opened panel on screen (9 Dec 2026 audit: the bulk bar's "More" opened past the right edge
-    // of the window; panels anchored to a button near an edge ran off it). Phones use a fixed sheet.
+    // of the window; panels anchored to a button near an edge ran off it). Phones use a fixed sheet,
+    // pinned to the bottom of the screen (14 Dec 2026: placed at the button it could open off-screen).
     const fit = () => {
       const el = ref.current;
       const panel = el ? ([...el.children].find((c) => c.tagName !== "SUMMARY") as HTMLElement | undefined) : undefined;

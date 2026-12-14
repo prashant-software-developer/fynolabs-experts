@@ -18,7 +18,8 @@ import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui
 import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { Pagination } from "@/components/ui/pagination";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { CountTabs, Email, Facts, MapBadge, PanelBlock, SectionBlocked } from "@/components/talent/bits";
 import { changeReferralOutcome } from "../send-referrals/actions";
 
@@ -106,7 +107,7 @@ export default async function ReferralsPage({ searchParams }: { searchParams: Pr
                 <Th>How</Th>
                 <Th>Outcome</Th>
                 <Th>Sent</Th>
-                <Th className="text-right">Opens / clicks</Th>
+                <Th className={showFrom.xl}>Opens / clicks</Th>
               </THead>
               <TBody>
                 {rows.map((r) => (
@@ -117,10 +118,10 @@ export default async function ReferralsPage({ searchParams }: { searchParams: Pr
                       </Td>
                     ) : null}
                     <Td>
-                      <Link href={hrefWith("/admin/referrals", sp, { r: r.id, ok: null, error: null })} scroll={false} className="font-medium text-foreground hover:text-primary">
+                      <Link href={hrefWith("/admin/referrals", sp, { r: r.id, ok: null, error: null })} scroll={false} className="block max-w-56 truncate font-medium text-foreground hover:text-primary" title={r.name ?? undefined}>
                         {r.name ?? "Someone"}
                       </Link>
-                      <div className="text-[13px] text-muted-foreground">
+                      <div className="max-w-56 truncate text-[13px] text-muted-foreground">
                         <Email value={r.email} contact={contact} />
                       </div>
                     </Td>
@@ -128,12 +129,12 @@ export default async function ReferralsPage({ searchParams }: { searchParams: Pr
                       {r.platform}
                       {r.projectCode ? <div className="text-[13px] text-muted-foreground">{r.projectCode}</div> : null}
                     </Td>
-                    <Td>{REFERRAL_METHOD_LABELS[r.method as keyof typeof REFERRAL_METHOD_LABELS] ?? r.method}</Td>
+                    <Td className="whitespace-nowrap">{REFERRAL_METHOD_LABELS[r.method as keyof typeof REFERRAL_METHOD_LABELS] ?? r.method}</Td>
                     <Td>
                       <MapBadge value={r.outcome} labels={REFERRAL_OUTCOME_LABELS} tones={REFERRAL_OUTCOME_TONE} />
                     </Td>
                     <Td className="whitespace-nowrap">{fmtDate(r.sentAt)}</Td>
-                    <Td className="tabular text-right">
+                    <Td className={cn("tabular whitespace-nowrap", showFrom.xl)}>
                       {r.openCount} / {r.clickCount}
                     </Td>
                   </Tr>

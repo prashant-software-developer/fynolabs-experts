@@ -81,7 +81,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
               {groups.map((g) => (
                 <Tr key={g.id}>
                   <Td>
-                    <Link href={hrefWith("/admin/groups", sp, { g: g.id, ok: null, error: null })} scroll={false} className="inline-flex items-center gap-3 font-medium text-foreground hover:text-primary">
+                    <Link href={hrefWith("/admin/groups", sp, { g: g.id, ok: null, error: null })} scroll={false} className="inline-flex min-w-44 items-center gap-3 font-medium text-foreground hover:text-primary">
                       <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-canvas text-muted-foreground" aria-hidden>
                         <UsersRound className="h-3.5 w-3.5" />
                       </span>

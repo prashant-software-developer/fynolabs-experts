@@ -18,7 +18,8 @@ import { Tabs } from "@/components/ui/tabs";
 import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { PageHeader, Section } from "@/components/ui/layout";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 
 export const metadata = { title: "Jobs" };
 
@@ -80,21 +81,23 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <Th>Status</Th>
               <Th>Visibility</Th>
               <Th className="text-right">Applicants</Th>
-              <Th>Partner (internal)</Th>
+              <Th className={showFrom.xl}>Partner (internal)</Th>
               <Th>Closes</Th>
-              <Th>Updated</Th>
+              <Th className={showFrom["2xl"]}>Updated</Th>
             </THead>
             <TBody>
               {rows.map(({ job, partnerName, applicants, newApplicants }) => {
                 const pub = publicState(job);
                 return (
                   <Tr key={job.id}>
-                    <Td className="min-w-64">
-                      <Link href={`/admin/jobs/${job.id}`} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary">
-                        {job.featured ? <Star className="h-3.5 w-3.5 fill-current text-warning" aria-label="Featured" /> : null}
-                        {job.title}
-                      </Link>
-                      <div className="mt-0.5 text-[13px] text-muted-foreground">/jobs/{job.slug}</div>
+                    <Td>
+                      <div className="max-w-xs min-w-56 2xl:max-w-sm">
+                        <Link href={`/admin/jobs/${job.id}`} className="inline-flex items-start gap-1.5 font-medium text-foreground hover:text-primary" title={job.title}>
+                          {job.featured ? <Star className="mt-1 h-3.5 w-3.5 shrink-0 fill-current text-warning" aria-label="Featured" /> : null}
+                          <span className="line-clamp-2">{job.title}</span>
+                        </Link>
+                        <div className="mt-0.5 truncate text-[13px] text-muted-foreground">/jobs/{job.slug}</div>
+                      </div>
                     </Td>
                     <Td>
                       <StatusBadge value={job.status} />
@@ -103,7 +106,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <Td>
                       <Badge tone={job.visibility === "public" ? "outline" : "muted"} pill>{label(job.visibility)}</Badge>
                     </Td>
-                    <Td className="tabular text-right">
+                    <Td className="tabular whitespace-nowrap">
                       <span className="inline-flex items-center gap-2">
                         <Link href={`/admin/jobs/${job.id}?tab=applicants`} className="hover:text-primary">
                           {applicants}
@@ -111,18 +114,18 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                         {newApplicants ? <Badge tone="info" pill>{newApplicants} new</Badge> : null}
                       </span>
                     </Td>
-                    <Td>
+                    <Td className={showFrom.xl}>
                       {partnerName ? (
-                        <span className="inline-flex max-w-52 items-center gap-2 text-foreground/85">
+                        <span className="inline-flex max-w-48 items-center gap-2 text-foreground/85" title={partnerName}>
                           <OrgLogo name={partnerName} size={22} />
-                          <span className="truncate">{partnerName}</span>
+                          <span className="min-w-0 truncate">{partnerName}</span>
                         </span>
                       ) : (
                         <span className="text-muted-foreground/70">–</span>
                       )}
                     </Td>
                     <Td className="whitespace-nowrap">{fmtDate(job.closesOn)}</Td>
-                    <Td className="whitespace-nowrap text-muted-foreground">{fmtDate(job.updatedAt)}</Td>
+                    <Td className={cn("whitespace-nowrap text-muted-foreground", showFrom["2xl"])}>{fmtDate(job.updatedAt)}</Td>
                   </Tr>
                 );
               })}

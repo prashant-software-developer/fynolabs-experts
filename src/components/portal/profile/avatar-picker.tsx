@@ -27,7 +27,7 @@ export function AvatarPicker({ hasPicture }: { hasPicture: boolean }) {
   };
   return (
     <div className="space-y-1.5">
-      <label className={buttonClass("secondary", "sm", "cursor-pointer focus-within:ring-2 focus-within:ring-ring")} aria-busy={pending || undefined}>
+      <label className={buttonClass("secondary", "sm", "relative cursor-pointer focus-within:ring-2 focus-within:ring-ring")} aria-busy={pending || undefined}>
         <input ref={input} type="file" name="file" accept={TYPES.join(",")} disabled={pending} className="sr-only" onChange={(e) => take(e.target.files?.[0] ?? null)} />
         {pending ? <Spinner className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" aria-hidden />}
         {pending ? "Uploading…" : hasPicture ? "Change picture" : "Upload a picture"}

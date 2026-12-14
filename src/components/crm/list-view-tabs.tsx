@@ -73,17 +73,20 @@ export function ListViewTabs({
   );
   return (
     <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border", inset ? "px-4 sm:px-6" : "mb-6")}>
-      <nav aria-label="Views" className="relative -mb-px flex min-w-0 gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* The tabs and "+ Save view" share a line: on a phone the tabs scroll and Save view stays at the end
+          (it used to drop alone onto a line of its own). */}
+      <div className="-mb-px flex max-w-full min-w-0 items-stretch gap-x-6">
+      <nav aria-label="Views" className="relative flex min-w-0 gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {builtIns.map(tab)}
         {views.length ? <span className="my-3 w-px shrink-0 bg-border" aria-hidden /> : null}
         {views.map(tab)}
         <ScrollFade center />
       </nav>
-      <Popover className="relative">
+      <Popover className="relative shrink-0">
         <summary className="inline-flex h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <Plus className="h-3.5 w-3.5" aria-hidden /> Save view
+          <Plus className="h-3.5 w-3.5" aria-hidden /> <span className="whitespace-nowrap">Save view</span>
         </summary>
-        <form action={save} className="z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-4 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:left-0 sm:w-80">
+        <form action={save} className="z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-4 shadow-raised max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:max-h-[75vh] max-sm:overflow-y-auto sm:absolute sm:left-0 sm:w-80">
           {fields}
           <p className="text-[13px] text-muted-foreground">{hint}</p>
           <Input name="name" placeholder={placeholder} maxLength={60} required aria-label="View name" />
@@ -93,12 +96,13 @@ export function ListViewTabs({
           </SubmitButton>
         </form>
       </Popover>
+      </div>
       {active && addMember ? (
         <Popover className="relative">
           <summary className="inline-flex h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-primary hover:underline [&::-webkit-details-marker]:hidden">
             <Plus className="h-3.5 w-3.5" aria-hidden /> Add member
           </summary>
-          <form action={addMember.action} className="z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-4 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:left-0 sm:w-80">
+          <form action={addMember.action} className="z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-4 shadow-raised max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:max-h-[75vh] max-sm:overflow-y-auto sm:absolute sm:left-0 sm:w-80">
             {Object.entries(hidden ?? {}).map(([k, v]) => (
               <input key={k} type="hidden" name={k} value={v} />
             ))}

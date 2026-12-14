@@ -242,7 +242,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Section flush>
             <div className="overflow-x-auto">
               <ScrollFade />
-              <table className="w-full min-w-[720px] table-fixed border-collapse text-sm">
+              {/* 640px, not 720: beside the sidebar at 1024 the content is 718px and Sunday was cut. */}
+              <table className="w-full min-w-[640px] table-fixed border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border">
                     {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
@@ -407,12 +408,13 @@ function DaySection({ day, today, count, addHref, children }: { day: string; tod
     <section className="border-b border-border last:border-b-0">
       <header className="flex h-10 items-center gap-3 border-b border-border bg-canvas px-4 sm:px-6">
         <span className="tabular w-6 text-[15px] text-foreground">{d.getUTCDate()}</span>
-        <h2 className="text-[13px] font-medium text-foreground">
+        {/* One line on a phone: the month name gives way first, and the count never breaks. */}
+        <h2 className="min-w-0 truncate text-[13px] font-medium text-foreground">
           {d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}
-          <span className="ml-1.5 font-normal text-muted-foreground">{d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}</span>
+          <span className="ml-1.5 font-normal text-muted-foreground max-sm:hidden">{d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}</span>
           {rel ? <span className={cn("ml-2 text-xs font-normal tracking-wide uppercase", isToday ? "text-primary" : "text-muted-foreground")}>{rel}</span> : null}
         </h2>
-        <span className="text-xs text-muted-foreground">{count ? `· ${count}` : ""}</span>
+        <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">{count ? `· ${count}` : ""}</span>
         {addHref ? (
           <Link href={addHref} scroll={false} className="ml-auto inline-flex h-7 items-center gap-1 rounded px-2 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground">
             <Plus className="h-3.5 w-3.5" aria-hidden /> Add

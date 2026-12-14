@@ -207,14 +207,14 @@ export default async function PlatformPage({ params, searchParams }: { params: P
                     {links.projects.map((x) => (
                       <Tr key={x.id}>
                         <Td>
-                          <Link href={`/admin/projects/${x.id}`} className="font-medium text-foreground hover:text-primary">
+                          <Link href={`/admin/projects/${x.id}`} className="line-clamp-2 max-w-md min-w-44 font-medium text-foreground hover:text-primary" title={x.name}>
                             {x.name}
                           </Link>
                         </Td>
                         <Td>
-                          <code className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs">{x.code}</code>
+                          <code className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs whitespace-nowrap">{x.code}</code>
                         </Td>
-                        <Td>{crmLabel(x.kind)}</Td>
+                        <Td className="whitespace-nowrap">{crmLabel(x.kind)}</Td>
                         <Td>
                           <StatusChip value={x.status} />
                         </Td>

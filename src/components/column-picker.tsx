@@ -49,7 +49,7 @@ export function ColumnPicker({
         <Columns3 className="h-4 w-4" aria-hidden /> Columns
         <span className="tabular text-muted-foreground">{selected.length + 1}</span>
       </summary>
-      <div className="z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-md border border-border bg-popover p-2 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:right-0 sm:w-60" aria-busy={pending}>
+      <div className="z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-md border border-border bg-popover p-2 shadow-raised max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:max-h-[75vh] max-sm:overflow-y-auto sm:absolute sm:right-0 sm:w-60" aria-busy={pending}>
         <p className="px-2 pt-1 pb-2 text-[13px] font-medium text-foreground">Show columns</p>
         <label className="flex h-9 items-center gap-2.5 rounded-md px-2 text-sm text-muted-foreground">
           <input type="checkbox" checked disabled className="h-4 w-4" /> {fixed} (always)

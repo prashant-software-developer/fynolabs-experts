@@ -68,11 +68,14 @@ export async function PostingSection({ jobId, user }: { jobId: string; user: Cur
             <Select id="payUnit" name="payUnit" defaultValue={p.payUnit ?? ""} options={PAY_UNITS.map((u) => ({ value: u.value, label: u.label }))} placeholder="Not set" />
           </Field>
         ) : null}
-        <Checkbox name="requireGithub" value="yes" defaultChecked={p.requireGithub} label="Ask for GitHub (applicants must add a GitHub profile)" />
+        {/* Blocks of their own: the checkbox and the button sat on one line with no gap. */}
+        <div>
+          <Checkbox name="requireGithub" value="yes" defaultChecked={p.requireGithub} label="Ask for GitHub (applicants must add a GitHub profile)" />
+        </div>
         {radar ? <p className="text-small text-muted-foreground">From the job radar: {radar}</p> : null}
-        <SubmitButton size="sm" variant="secondary" pendingText="Saving…">
-          Save posting details
-        </SubmitButton>
+        <div className="pt-1">
+          <SubmitButton pendingText="Saving…">Save posting details</SubmitButton>
+        </div>
       </form>
     </Section>
   );

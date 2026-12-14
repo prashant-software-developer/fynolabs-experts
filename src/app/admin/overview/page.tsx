@@ -238,9 +238,10 @@ function Funnel({ steps, rejected }: { steps: FounderOverview["funnel"]; rejecte
     <div>
       <ol className="space-y-2.5">
         {steps.map((s, i) => (
-          <li key={s.stage} className="grid grid-cols-[8.5rem_1fr_6.5rem] items-center gap-3 text-sm sm:grid-cols-[10rem_1fr_7.5rem]">
+          // Phones: the name and the numbers on one line, the bar under them (beside them it was ~40px wide).
+          <li key={s.stage} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr_7.5rem] sm:gap-y-0">
             <span className={cn("truncate", i === steps.length - 1 ? "font-medium text-foreground" : "text-foreground/80")}>{s.label}</span>
-            <span className="h-6 overflow-hidden rounded-sm bg-foreground/[0.05]">
+            <span className="order-last col-span-2 h-5 overflow-hidden rounded-sm bg-foreground/[0.05] sm:order-none sm:col-span-1 sm:h-6">
               <span className={cn("block h-full rounded-sm", i === steps.length - 1 ? "bg-primary" : "bg-primary/35")} style={{ width: `${Math.max(s.n ? 1.5 : 0, s.share * 100)}%` }} />
             </span>
             <span className="tabular text-right text-foreground/80">
@@ -263,9 +264,9 @@ function PartnerStages({ stages }: { stages: FounderOverview["companies"] }) {
         const parked = s.stage === "on_hold" || s.stage === "dropped";
         return (
           <li key={s.stage}>
-            <Link href={`/admin/accounts?stage=${s.stage}${parked ? "&tab=parked" : ""}`} className="group grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm sm:grid-cols-[10rem_1fr_3rem]">
+            <Link href={`/admin/accounts?stage=${s.stage}${parked ? "&tab=parked" : ""}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[10rem_1fr_3rem] sm:gap-y-0">
               <span className={cn("truncate group-hover:text-primary", parked ? "text-muted-foreground" : "text-foreground/80")}>{crmLabel(s.stage)}</span>
-              <span className="h-2.5 overflow-hidden rounded-full bg-foreground/[0.05]">
+              <span className="order-last col-span-2 h-2.5 overflow-hidden rounded-full bg-foreground/[0.05] sm:order-none sm:col-span-1">
                 <span className={cn("block h-full rounded-full transition-colors", s.stage === "active" ? "bg-primary" : parked ? "bg-foreground/15" : "bg-foreground/45 group-hover:bg-foreground/60")} style={{ width: `${(s.n / max) * 100}%` }} />
               </span>
               <span className="tabular text-right text-foreground/80">{n(s.n)}</span>

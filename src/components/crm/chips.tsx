@@ -35,11 +35,11 @@ export function StageChip({ stage }: { stage: string }) {
 }
 
 /** The 7 steps from Researching to Active (FynoLabs StagePipeline): filled up to the stage; won in green, parked grey. */
-export function StageBar({ stage, compact }: { stage: string; compact?: boolean }) {
+export function StageBar({ stage, compact, width }: { stage: string; compact?: boolean; width?: number }) {
   const parked = isParked(stage);
   const step = (STAGE_STEPS as readonly string[]).indexOf(stage);
   if (compact) return <span className={cn("text-small whitespace-nowrap", parked ? "text-muted-foreground" : "text-foreground")}>{crmLabel(stage)}</span>;
-  return <StageSteps steps={STAGE_STEPS} current={parked ? -1 : step} label={crmLabel(stage)} parked={parked} wonFrom={(STAGE_STEPS as readonly string[]).indexOf("pilot")} />;
+  return <StageSteps steps={STAGE_STEPS} current={parked ? -1 : step} label={crmLabel(stage)} parked={parked} wonFrom={(STAGE_STEPS as readonly string[]).indexOf("pilot")} width={width} />;
 }
 
 /** Leads: New → Won in 6 steps; Lost shows an empty grey bar. */

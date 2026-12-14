@@ -234,7 +234,7 @@ export async function FormTab({ job, user, fields, sp }: { job: Job; user: Curre
     <Stack>
       {problems.length ? (
         <Notice tone="warning" title="Fix this before the job can open">
-          <ul className="list-inside list-disc">
+          <ul className="list-disc space-y-0.5 pl-5">
             {problems.map((p) => (
               <li key={p.message}>{p.message}</li>
             ))}
@@ -594,7 +594,7 @@ export async function MatchesTab({ job, user }: { job: Job; user: CurrentUser })
         {excludedTotal ? `, and ${excludedTotal} more by the location rules` : ""}.
         {manage && !mail ? " Email isn't set up, so Mark invited only records the invite: copy the link and send it yourself." : ""}
       </Notice>
-      <Section title={`Best matches (${ranked.length})`} description={`${pool} people share a skill or the field.`} flush>
+      <Section title={`Best matches (${ranked.length})`} description={`${pool} ${pool === 1 ? "person shares" : "people share"} a skill or the field.`} flush>
         {ranked.length ? (
           <>
             {shortlist ? (
@@ -628,8 +628,8 @@ export async function MatchesTab({ job, user }: { job: Job; user: CurrentUser })
                           <input form="job-shortlist" type="checkbox" name="ids" value={m.expertId} aria-label={`Select ${m.expert.fullName}`} className="h-4 w-4 rounded-sm align-middle" />
                         </Td>
                       ) : null}
-                      <Td className="min-w-48">
-                        <Link href={`/admin/experts/${m.expertId}`} className="font-medium text-foreground hover:text-primary">
+                      <Td className="min-w-44">
+                        <Link href={`/admin/experts/${m.expertId}`} className="block max-w-56 truncate font-medium text-foreground hover:text-primary" title={m.expert.fullName}>
                           {m.expert.fullName}
                         </Link>
                         <div className="text-[13px] text-muted-foreground">{[m.expert.domain, m.expert.country].filter(Boolean).join(" · ") || "–"}</div>
@@ -638,12 +638,13 @@ export async function MatchesTab({ job, user }: { job: Job; user: CurrentUser })
                       <Td>
                         <ScoreBar score={m.score} />
                       </Td>
-                      <Td className="min-w-64">
+                      <Td className="min-w-48">
                         <ReasonChips reasons={m.reasons} />
                       </Td>
-                      <Td className="text-right whitespace-nowrap">
+                      <Td>
                         {manage ? (
-                          <div className="flex flex-nowrap items-center gap-1">
+                          // Wraps in a narrow table instead of pushing "Mark invited" past the edge (1024px).
+                          <div className="flex min-w-36 flex-wrap items-center gap-1">
                             <CopyButton value={link} label="Copy link" variant="ghost" />
                             <form action={inviteToJob}>
                               <input type="hidden" name="jobId" value={job.id} />
@@ -707,7 +708,8 @@ export async function ShareTab({ job, user, sp }: { job: Job; user: CurrentUser;
     <Stack>
       <Section title="Public link" description={job.visibility === "internal" ? "Internal: only the team can open this page." : job.visibility === "unlisted" ? "Unlisted: not on the job board, but anyone with the link can apply." : "Public: listed on the job board while the job is open."}>
         <div className="flex flex-wrap items-center gap-2">
-          <Input value={url} readOnly aria-label="Public link" className="min-w-0 flex-1 font-mono text-[13px]" />
+          {/* Full width on a phone (the buttons go under it); it was squeezed to "http://127." beside them. */}
+          <Input value={url} readOnly aria-label="Public link" className="w-full min-w-0 font-mono text-[13px] sm:w-auto sm:flex-1" />
           <CopyButton value={url} label="Copy link" />
           <a href={`/jobs/${job.slug}`} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm")}>
             <ExternalLink className="h-3.5 w-3.5" /> Open
@@ -729,7 +731,7 @@ export async function ShareTab({ job, user, sp }: { job: Job; user: CurrentUser;
             </div>
             {problems.length ? (
               <Notice tone="warning" title="Can't open yet">
-                <ul className="list-inside list-disc">
+                <ul className="list-disc space-y-0.5 pl-5">
                   {problems.map((p) => (
                     <li key={p}>{p}</li>
                   ))}
@@ -758,14 +760,12 @@ export async function ShareTab({ job, user, sp }: { job: Job; user: CurrentUser;
                 </label>
               ))}
             </fieldset>
-            <FieldRow>
-              <Field label="Applications close on" htmlFor="share-closes" hint="Leave empty to keep it open until you close it.">
-                <Input id="share-closes" name="closesOn" type="date" defaultValue={job.closesOn ?? ""} />
-              </Field>
-              <div className="flex items-end pb-2">
-                <Checkbox name="featured" value="yes" defaultChecked={job.featured} label="Featured: shown first on the board" />
-              </div>
-            </FieldRow>
+            <Field label="Applications close on" htmlFor="share-closes" hint="Leave empty to keep it open until you close it.">
+              <Input id="share-closes" name="closesOn" type="date" defaultValue={job.closesOn ?? ""} className="sm:max-w-xs" />
+            </Field>
+            <div>
+              <Checkbox name="featured" value="yes" defaultChecked={job.featured} label="Featured: shown first on the board" />
+            </div>
             <SubmitButton size="sm" pendingText="Saving…">
               Save
             </SubmitButton>
@@ -799,8 +799,11 @@ export async function ShareTab({ job, user, sp }: { job: Job; user: CurrentUser;
                       {c.label}
                     </span>
                   </Td>
-                  <Td className="max-w-[28rem] truncate font-mono text-[13px] text-muted-foreground" title={link}>
-                    {link.replace(/^https?:\/\//, "")}
+                  <Td className="font-mono text-[13px] text-muted-foreground">
+                    {/* The cap is on the text: a table cell ignores max-width, so the link widened the table and cut "Share". */}
+                    <span className="block max-w-40 truncate sm:max-w-xs xl:max-w-md" title={link}>
+                      {link.replace(/^https?:\/\//, "")}
+                    </span>
                   </Td>
                   <Td className="text-right whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5">
@@ -828,7 +831,7 @@ export async function ShareTab({ job, user, sp }: { job: Job; user: CurrentUser;
           </div>
           {customLink ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Input value={customLink} readOnly aria-label="Custom link" className="min-w-0 flex-1 font-mono text-[13px]" />
+              <Input value={customLink} readOnly aria-label="Custom link" className="w-full min-w-0 font-mono text-[13px] sm:w-auto sm:flex-1" />
               <CopyButton value={customLink} />
             </div>
           ) : null}

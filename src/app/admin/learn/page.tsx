@@ -18,7 +18,8 @@ import { SubmitButton } from "@/components/ui/client";
 import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback";
 import { DefinitionList, PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { addStarterCoursesForm, setPublishedForm } from "./actions";
 import { CourseForm } from "./course-form";
 
@@ -89,28 +90,28 @@ export default async function AdminLearnPage({ searchParams }: { searchParams: P
           <Table>
             <THead>
               <Th>Course</Th>
-              <Th>Kind</Th>
-              <Th>Level</Th>
+              <Th className={showFrom.xl}>Kind</Th>
+              <Th className={showFrom.xl}>Level</Th>
               <Th className="text-right">Lessons</Th>
               <Th>Status</Th>
-              <Th className="text-right">Started</Th>
-              <Th className="text-right">Completed</Th>
+              <Th className={showFrom.xl}>Started</Th>
+              <Th className={showFrom.xl}>Completed</Th>
             </THead>
             <TBody>
               {rows.map((c) => (
                 <tr key={c.id} className="row-hover relative">
-                  <Td className=".5">
-                    <RowLink href={hrefWith(BASE, sp, { view: c.id, new: null, ok: null, error: null })} className="block max-w-96 truncate">
+                  <Td>
+                    <RowLink href={hrefWith(BASE, sp, { view: c.id, new: null, ok: null, error: null })} className="line-clamp-2 max-w-sm min-w-48" title={c.title}>
                       {c.title}
                     </RowLink>
-                    <span className="block text-[13px] text-muted-foreground">/me/learn/{c.slug}</span>
+                    <span className="block max-w-sm truncate text-[13px] text-muted-foreground">/me/learn/{c.slug}</span>
                   </Td>
-                  <Td>{courseKindLabel(c.kind)}</Td>
-                  <Td>{levelLabel(c.level)}</Td>
+                  <Td className={cn("whitespace-nowrap", showFrom.xl)}>{courseKindLabel(c.kind)}</Td>
+                  <Td className={cn("whitespace-nowrap", showFrom.xl)}>{levelLabel(c.level)}</Td>
                   <Td className="tabular text-right">{c.lessons}</Td>
                   <Td>{c.published ? <Badge tone="success" pill dot>Published</Badge> : <Badge tone="muted" pill dot>Draft</Badge>}</Td>
-                  <Td className="tabular text-right">{c.started}</Td>
-                  <Td className="tabular text-right">{c.completed}</Td>
+                  <Td className={cn("tabular", showFrom.xl)}>{c.started}</Td>
+                  <Td className={cn("tabular", showFrom.xl)}>{c.completed}</Td>
                 </tr>
               ))}
             </TBody>

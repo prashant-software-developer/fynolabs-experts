@@ -539,7 +539,7 @@ function PreferencesTab({ d, flash }: { d: ProfileData; flash: Flash }) {
           <legend className="mb-3 text-[15px] text-foreground">Fields you&apos;re interested in</legend>
           <div className="flex flex-wrap gap-2">
             {DOMAINS.map((dm) => (
-              <label key={dm} className="cursor-pointer">
+              <label key={dm} className="relative cursor-pointer">
                 <input type="checkbox" name="domainInterests" value={dm} defaultChecked={det.domainInterests.includes(dm)} className="peer sr-only" />
                 <span className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm text-foreground/80 transition-colors peer-checked:border-primary/40 peer-checked:bg-primary/[0.07] peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring hover:border-foreground/25">
                   {dm}

@@ -50,7 +50,8 @@ export function Toolbar({
     // `relative`: a filter panel (Experts → More filters) opens under the whole toolbar, from its left edge.
     <form method="get" id={id} role="search" aria-label={label} className={cn("relative flex flex-wrap items-center gap-x-4 gap-y-3", inset ? "border-b border-border px-4 py-3 sm:px-6" : "mb-4", className)}>
       {Object.entries(hidden ?? {}).map(([k, v]) => (v || v === 0 ? <input key={k} type="hidden" name={k} value={String(v)} /> : null))}
-      <div className="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-2">
+      {/* Phones: filters two a line, filling the width, instead of a scatter of single controls. */}
+      <div className="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-2 max-sm:[&>input]:flex-[1_1_40%] max-sm:[&>select]:max-w-none max-sm:[&>select]:flex-[1_1_40%]">
       {children}
       {submit ? (
         <button type="submit" className={buttonClass("secondary", "md")}>

@@ -37,7 +37,7 @@ import { Input, Select } from "@/components/ui/field";
 import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { PageSummary, Pagination } from "@/components/ui/pagination";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { SortTh, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showFrom, SortTh, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { CountPill } from "@/components/ui/tabs";
 import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { ColumnPicker } from "@/components/column-picker";
@@ -351,9 +351,9 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
                 <SortTh label="Name" sortKey="name" current={f.sort} dir={f.dir} hrefFor={sortHref} />
                 {EXPERT_COLUMNS.filter((c) => columns.includes(c.id)).map((c) =>
                   "sort" in c ? (
-                    <SortTh key={c.id} label={c.label} sortKey={c.sort} current={f.sort} dir={f.dir} hrefFor={sortHref} />
+                    <SortTh key={c.id} label={c.label} sortKey={c.sort} current={f.sort} dir={f.dir} hrefFor={sortHref} className={COL_FROM[c.id]} />
                   ) : (
-                    <Th key={c.id} title={c.label}>
+                    <Th key={c.id} title={c.label} className={COL_FROM[c.id]}>
                       {"header" in c ? c.header : c.label}
                     </Th>
                   ),
@@ -383,7 +383,7 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
                       </div>
                     </Td>
                     {EXPERT_COLUMNS.filter((c) => columns.includes(c.id)).map((c) => (
-                      <Td key={c.id} className="whitespace-nowrap">
+                      <Td key={c.id} className={cn("whitespace-nowrap", COL_FROM[c.id])}>
                         <Cell id={c.id} e={e} owner={ownerOf(e)} today={today} />
                       </Td>
                     ))}
@@ -521,6 +521,10 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
 
 type ListRow = ExpertRow & { leadingStage?: string | null };
 
+// Secondary columns show from 1280/1536px so the default set fits beside the sidebar (14 Dec 2026 UI
+// review: the list was wider than the content at 1440 and cut "Consent").
+const COL_FROM: Partial<Record<ColumnId, string>> = { years: showFrom.xl, availability: showFrom["2xl"], consent: showFrom["2xl"], university: showFrom["2xl"], degree: showFrom["2xl"], hours: showFrom["2xl"], source: showFrom.xl, came: showFrom.xl, activity: showFrom.xl, added: showFrom["2xl"], updated: showFrom["2xl"] };
+
 function Cell({ id, e, owner, today }: { id: ColumnId; e: ListRow; owner: string | null; today: string }) {
   switch (id) {
     case "domain":
@@ -611,11 +615,11 @@ function Board({ columns, sp, canEdit, role, here }: { columns: Awaited<ReturnTy
                     ) : null}
                   </div>
                 </div>
-                {e.skills?.length ? <Chips items={e.skills} max={3} oneLine /> : null}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+                {e.skills?.length ? <Chips items={e.skills} max={3} oneLine budget={26} /> : null}
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <Dot tone={e.availability === "available" ? "success" : e.availability === "limited" ? "warning" : "muted"} label={label(e.availability ?? "unknown")} />
-                    <span className={e.cvConsent === "yes" ? "text-foreground/80" : undefined}>CV {label(e.cvConsent ?? "unknown").toLowerCase()}</span>
+                    <span className={cn("whitespace-nowrap", e.cvConsent === "yes" && "text-foreground/80")}>CV {label(e.cvConsent ?? "unknown").toLowerCase()}</span>
                   </span>
                   {canEdit ? (
                     <form action={setExpertStatus} className="shrink-0">
@@ -680,8 +684,8 @@ function PipelineBoard({ columns, sp, canPipe, here, today }: { columns: Pipelin
                   Next: {c.nextAction}
                 </p>
               ) : null}
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span className="flex min-w-0 items-center gap-1.5" title="In this stage since">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
+                <span className="flex min-w-0 shrink-0 items-center gap-1.5" title="In this stage since">
                   {c.ownerName ? <Avatar name={c.ownerName} size="xs" title={c.ownerName} /> : null}
                   {/* The due date when there is one (it matters more); otherwise how long it has been in this stage. Both didn't fit beside the stage picker. */}
                   {c.nextActionDue ? <DueChip due={c.nextActionDue} today={today} /> : <span className="truncate">{fmtDate(c.stageChangedAt)}</span>}

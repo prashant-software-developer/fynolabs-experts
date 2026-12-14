@@ -16,7 +16,7 @@ import { OrgLogo } from "@/components/crm/org-logo";
 import { FilterSelect, ResultCount, Toolbar } from "@/components/ui/toolbar";
 import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { PageHeader, Section, Stat, StatGrid, Stack } from "@/components/ui/layout";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 
 export const metadata = { title: "Placements" };
@@ -102,10 +102,10 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
                   <Th>Partner</Th>
                   <Th>Status</Th>
                   <Th>Start</Th>
-                  <Th className="text-right">Hours / tasks</Th>
+                  <Th className={showFrom["2xl"]}>Hours / tasks</Th>
                   {money ? <Th className="text-right">Earned by expert</Th> : null}
                   {money ? <Th className="text-right">Revenue</Th> : null}
-                  {money ? <Th className="text-right">Margin</Th> : null}
+                  {money ? <Th className={showFrom["2xl"]}>Margin</Th> : null}
                 </THead>
                 <TBody>
                   {rows.map((r) => {
@@ -114,33 +114,33 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
                       <Tr key={r.p.id}>
                         <Td>
                           {r.p.expertId ? (
-                            <Link href={`/admin/experts/${r.p.expertId}`} className="inline-flex items-center gap-3 whitespace-nowrap text-foreground hover:text-primary">
+                            <Link href={`/admin/experts/${r.p.expertId}`} className="inline-flex max-w-56 items-center gap-3 whitespace-nowrap text-foreground hover:text-primary" title={r.expertName ?? undefined}>
                               <Avatar name={r.expertName} />
-                              <span className="truncate">{r.expertName}</span>
+                              <span className="min-w-0 truncate">{r.expertName}</span>
                             </Link>
                           ) : (
                             <span className="text-muted-foreground/70">Deleted expert</span>
                           )}
                         </Td>
-                        <Td className="min-w-44">
-                          <Link href={`/admin/placements/${r.p.id}`} className="font-medium text-foreground hover:text-primary">
+                        <Td>
+                          <Link href={`/admin/placements/${r.p.id}`} className="line-clamp-2 max-w-64 min-w-40 font-medium text-foreground hover:text-primary">
                             {r.p.projectName}
                           </Link>
                         </Td>
                         <Td>
-                          <span className="inline-flex max-w-56 items-center gap-2">
+                          <span className="inline-flex max-w-48 items-center gap-2" title={r.partnerName ?? undefined}>
                             <OrgLogo name={r.partnerName ?? ""} size={22} />
-                            <span className="truncate">{r.partnerName}</span>
+                            <span className="min-w-0 truncate">{r.partnerName}</span>
                           </span>
                         </Td>
                         <Td>
                           <StatusBadge value={r.p.status} />
                         </Td>
                         <Td className="whitespace-nowrap">{fmtDate(r.p.startDate)}</Td>
-                        <Td className="tabular text-right">{r.p.basis === "per_task" ? `${r.p.tasksAccepted ?? 0} tasks` : `${r.p.hoursApproved ?? 0} h`}</Td>
-                        {money ? <Td className="tabular text-right">{formatMoney(m.earned, r.p.currency)}</Td> : null}
-                        {money ? <Td className="tabular text-right">{formatMoney(m.revenue, r.p.currency)}</Td> : null}
-                        {money ? <Td className="tabular text-right">{formatMoney(m.margin, r.p.currency)}</Td> : null}
+                        <Td className={`tabular whitespace-nowrap ${showFrom["2xl"]}`}>{r.p.basis === "per_task" ? `${r.p.tasksAccepted ?? 0} tasks` : `${r.p.hoursApproved ?? 0} h`}</Td>
+                        {money ? <Td className="tabular whitespace-nowrap">{formatMoney(m.earned, r.p.currency)}</Td> : null}
+                        {money ? <Td className="tabular whitespace-nowrap">{formatMoney(m.revenue, r.p.currency)}</Td> : null}
+                        {money ? <Td className={`tabular whitespace-nowrap ${showFrom["2xl"]}`}>{formatMoney(m.margin, r.p.currency)}</Td> : null}
                       </Tr>
                     );
                   })}

@@ -13,7 +13,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { FilterSelect, ResultCount, Toolbar } from "@/components/ui/toolbar";
 import { PageHeader, Section } from "@/components/ui/layout";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 
 export const metadata = { title: "Submissions" };
 
@@ -50,8 +51,8 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
             <THead>
               <Th>Expert</Th>
               <Th>Requirement</Th>
-              <Th>Partner</Th>
-              <Th>Score</Th>
+              <Th className={showFrom["2xl"]}>Partner</Th>
+              <Th className={showFrom["2xl"]}>Score</Th>
               <Th>Status</Th>
               <Th>Submitted</Th>
             </THead>
@@ -64,20 +65,24 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                       <div className="flex items-center gap-3">
                         <Avatar name={s.expertName} />
                         <div className="min-w-0 space-y-1">
-                          <Link href={`/admin/experts/${s.sub.expertId}`} className="block truncate font-medium text-foreground hover:text-primary">
+                          <Link href={`/admin/experts/${s.sub.expertId}`} className="block max-w-48 truncate font-medium text-foreground hover:text-primary" title={s.expertName}>
                             {s.expertName}
                           </Link>
                           <StatusBadge value={s.cvConsent} prefix="CV:" />
                         </div>
                       </div>
                     </Td>
-                    <Td className="min-w-44">
-                      <Link href={`/admin/requirements/${s.sub.requirementId}?tab=submissions`} className="text-foreground hover:text-primary">
+                    <Td>
+                      <Link href={`/admin/requirements/${s.sub.requirementId}?tab=submissions`} className="line-clamp-2 max-w-64 min-w-44 text-foreground hover:text-primary" title={s.reqTitle}>
                         {s.reqTitle}
                       </Link>
                     </Td>
-                    <Td className="min-w-36">{s.partnerName}</Td>
-                    <Td className="tabular">{s.sub.score ?? "–"}</Td>
+                    <Td className={showFrom["2xl"]}>
+                      <span className="block max-w-44 min-w-28 truncate" title={s.partnerName ?? undefined}>
+                        {s.partnerName}
+                      </span>
+                    </Td>
+                    <Td className={cn("tabular", showFrom["2xl"])}>{s.sub.score ?? "–"}</Td>
                     <Td className={can(user.role, "submissions.update", { partnerId: s.partnerId, partnerIds: user.partnerIds }) ? "min-w-[26rem]" : undefined}>
                       {can(user.role, "submissions.update", { partnerId: s.partnerId, partnerIds: user.partnerIds }) ? (
                         <SubmissionStatusForm id={s.sub.id} status={s.sub.status} cvConsent={s.cvConsent} expertStatus={s.expertStatus} expertName={s.expertName} partnerNote={s.sub.partnerNote} returnTo={returnTo} />

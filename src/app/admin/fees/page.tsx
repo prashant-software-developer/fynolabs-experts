@@ -17,7 +17,8 @@ import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback"
 import { Checkbox, Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { FilterSelect, ResultCount, Toolbar } from "@/components/ui/toolbar";
 import { CountTabs, Facts, MapBadge, PanelBlock, SectionBlocked } from "@/components/talent/bits";
 import { ChoiceFields } from "@/components/talent/client";
@@ -145,8 +146,8 @@ async function FeesTab({ tab, sp, manage, here }: { tab: string; sp: SearchParam
               <Th>Project</Th>
               <Th>Payer</Th>
               <Th className="text-right">Amount</Th>
-              <Th>Earned</Th>
-              <Th>Invoice</Th>
+              <Th className={showFrom["2xl"]}>Earned</Th>
+              <Th className={showFrom.xl}>Invoice</Th>
               <Th>Due</Th>
               <Th>Status</Th>
             </THead>
@@ -159,17 +160,25 @@ async function FeesTab({ tab, sp, manage, here }: { tab: string; sp: SearchParam
                     </Td>
                   ) : null}
                   <Td>
-                    <Link href={hrefWith("/admin/fees", sp, { f: r.id, ok: null, error: null })} scroll={false} className="font-medium text-foreground hover:text-primary">
+                    <Link href={hrefWith("/admin/fees", sp, { f: r.id, ok: null, error: null })} scroll={false} className="block max-w-44 min-w-24 truncate font-medium text-foreground hover:text-primary" title={r.personName ?? undefined}>
                       {r.personName ?? "–"}
                     </Link>
                   </Td>
-                  <Td>{r.projectCode ?? "–"}</Td>
-                  <Td>{r.companyName ?? "–"}</Td>
-                  <Td className="tabular text-right">{money(r.status === "paid" ? (r.paidAmount ?? r.amount) : r.amount, r.currency)}</Td>
-                  <Td className="whitespace-nowrap">{fmtDate(r.earnedOn)}</Td>
-                  <Td className="text-small">{r.status === "void" ? r.voidReason : (r.invoiceNumber ?? "–")}</Td>
+                  <Td className="whitespace-nowrap">{r.projectCode ?? "–"}</Td>
+                  <Td>
+                    <span className="block max-w-40 min-w-24 truncate" title={r.companyName ?? undefined}>
+                      {r.companyName ?? "–"}
+                    </span>
+                  </Td>
+                  <Td className="tabular whitespace-nowrap">{money(r.status === "paid" ? (r.paidAmount ?? r.amount) : r.amount, r.currency)}</Td>
+                  <Td className={cn("whitespace-nowrap", showFrom["2xl"])}>{fmtDate(r.earnedOn)}</Td>
+                  <Td className={cn("text-small", showFrom.xl)}>
+                    <span className="block max-w-40 truncate" title={r.status === "void" ? (r.voidReason ?? undefined) : undefined}>
+                      {r.status === "void" ? r.voidReason : (r.invoiceNumber ?? "–")}
+                    </span>
+                  </Td>
                   <Td className={r.overdue ? "py-2 whitespace-nowrap text-danger" : "py-2 whitespace-nowrap"}>{r.status === "paid" ? `paid ${fmtDate(r.paidOn)}` : fmtDate(r.dueOn)}</Td>
-                  <Td>{r.overdue ? <Badge tone="danger" pill dot>Overdue</Badge> : <MapBadge value={r.status} labels={FEE_STATUS_LABELS} tones={FEE_STATUS_TONE} />}</Td>
+                  <Td className="whitespace-nowrap">{r.overdue ? <Badge tone="danger" pill dot>Overdue</Badge> : <MapBadge value={r.status} labels={FEE_STATUS_LABELS} tones={FEE_STATUS_TONE} />}</Td>
                 </Tr>
               ))}
             </TBody>
@@ -298,9 +307,9 @@ function TotalsTable({ title, rows, first }: { title: string; rows: FeeTotal[]; 
               <Tr key={`${r.key}|${r.currency}`}>
                 <Td className="font-medium text-foreground">{r.label}</Td>
                 <Td className="tabular text-right">{r.count}</Td>
-                <Td className="tabular text-right">{money(r.expected, r.currency)}</Td>
-                <Td className="tabular text-right">{money(r.invoiced, r.currency)}</Td>
-                <Td className="tabular text-right">{money(r.paid, r.currency)}</Td>
+                <Td className="tabular whitespace-nowrap">{money(r.expected, r.currency)}</Td>
+                <Td className="tabular whitespace-nowrap">{money(r.invoiced, r.currency)}</Td>
+                <Td className="tabular whitespace-nowrap">{money(r.paid, r.currency)}</Td>
               </Tr>
             ))}
           </TBody>

@@ -29,7 +29,8 @@ import { EmptyState, FlashFromParams, Notice } from "@/components/ui/feedback";
 import { Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
 import { FilePicker } from "@/components/ui/file-picker";
 import { PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { addDefaultDocumentsForm, deleteTemplateForm, sendDocumentForm } from "./actions";
 import { TemplateForm } from "./template-form";
@@ -235,7 +236,7 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
           </Section>
           <Section title="The link to give them" description="Experts sign in with the email on their profile, then open Documents.">
             <div className="flex flex-wrap items-center gap-3">
-              <code className="rounded-sm bg-secondary px-2 py-1 text-[13px]">{PORTAL_DOCUMENTS_URL}</code>
+              <code className="max-w-full rounded-sm bg-secondary px-2 py-1 text-[13px] break-all">{PORTAL_DOCUMENTS_URL}</code>
               <CopyButton value={PORTAL_DOCUMENTS_URL} label="Copy link" />
             </div>
           </Section>
@@ -250,10 +251,10 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
                 <Th>Expert</Th>
                 <Th>Document</Th>
                 <Th>Status</Th>
-                <Th>Sent</Th>
-                <Th>Due</Th>
+                <Th className={showFrom.xl}>Sent</Th>
+                <Th className={showFrom.xl}>Due</Th>
                 <Th>Signed</Th>
-                <Th>Method</Th>
+                <Th className={showFrom["2xl"]}>Method</Th>
                 <Th>
                   <span className="sr-only">Record</span>
                 </Th>
@@ -262,23 +263,25 @@ export default async function AdminDocumentsPage({ searchParams }: { searchParam
                 {sent.map((r) => (
                   <Tr key={r.id} className={r.status === "void" ? "opacity-60" : undefined}>
                     <Td>
-                      <Link href={`/admin/experts/${r.expertId}?tab=documents`} className="font-medium text-foreground hover:text-primary">
+                      <Link href={`/admin/experts/${r.expertId}?tab=documents`} className="block max-w-52 truncate font-medium text-foreground hover:text-primary" title={r.expertName ?? undefined}>
                         {r.expertName}
                       </Link>
-                      <div className="text-[13px] text-muted-foreground">{contact ? r.expertEmail : maskEmail(r.expertEmail)}</div>
+                      <div className="max-w-52 truncate text-[13px] text-muted-foreground">{contact ? r.expertEmail : maskEmail(r.expertEmail)}</div>
                     </Td>
                     <Td>
-                      <div className="max-w-64 truncate text-foreground">{r.title}</div>
+                      <div className="max-w-56 truncate text-foreground" title={r.title}>
+                        {r.title}
+                      </div>
                       <div className="text-[13px] text-muted-foreground">{kindLabel(r.kind)}</div>
                     </Td>
                     <Td>
                       <MapBadge value={r.status} labels={DOCUMENT_STATUS_LABELS} tones={DOCUMENT_STATUS_TONE} />
                       {r.status === "sent" ? <div className="mt-0.5 text-[13px] text-muted-foreground">{r.viewedAt ? `Opened ${istDay(r.viewedAt)}` : "Not opened yet"}</div> : null}
                     </Td>
-                    <Td className="whitespace-nowrap">{r.sentAt ? istDay(r.sentAt) : <span className="text-muted-foreground/70">–</span>}</Td>
-                    <Td className={r.status === "sent" && r.dueOn && r.dueOn < today ? "whitespace-nowrap text-warning" : "whitespace-nowrap"}>{r.dueOn ? fmtDate(r.dueOn) : <span className="text-muted-foreground/70">–</span>}</Td>
+                    <Td className={cn("whitespace-nowrap", showFrom.xl)}>{r.sentAt ? istDay(r.sentAt) : <span className="text-muted-foreground/70">–</span>}</Td>
+                    <Td className={cn("whitespace-nowrap", r.status === "sent" && r.dueOn && r.dueOn < today && "text-warning", showFrom.xl)}>{r.dueOn ? fmtDate(r.dueOn) : <span className="text-muted-foreground/70">–</span>}</Td>
                     <Td className="whitespace-nowrap">{r.signedAt ? istDay(r.signedAt) : <span className="text-muted-foreground/70">–</span>}</Td>
-                    <Td className="whitespace-nowrap text-muted-foreground">{r.signMethod ? (METHOD_SHORT[r.signMethod] ?? r.signMethod) : "–"}</Td>
+                    <Td className={cn("whitespace-nowrap text-muted-foreground", showFrom["2xl"])}>{r.signMethod ? (METHOD_SHORT[r.signMethod] ?? r.signMethod) : "–"}</Td>
                     <Td className="whitespace-nowrap text-right">
                       <a href={`${base}/${r.id}/print`} target="_blank" rel="noopener" className="text-small text-primary hover:underline">
                         View record

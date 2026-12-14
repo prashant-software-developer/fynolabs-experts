@@ -30,7 +30,7 @@ export function ExpertForm({ id, initial, cancelHref, showRate = true }: { id?: 
       {state.message ? (
         <Notice tone={state.needsConfirm ? "warning" : "error"} title={state.message}>
           {state.duplicates?.length ? (
-            <ul className="mt-1 list-inside list-disc">
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {state.duplicates.map((d) => (
                 <li key={d.id}>
                   <Link className="underline" href={`/admin/experts/${d.id}`} target="_blank">

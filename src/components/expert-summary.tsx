@@ -33,14 +33,15 @@ export function ExpertSummary({ e, compact, money = false, contact = true, hideH
           </span>
           {e.email ? (
             contact ? (
-              <a href={`mailto:${e.email}`} className="inline-flex items-center gap-1 hover:text-foreground">
-                <Mail className="h-3.5 w-3.5" />
-                {e.email}
+              <a href={`mailto:${e.email}`} className="inline-flex max-w-full min-w-0 items-center gap-1 hover:text-foreground">
+                <Mail className="h-3.5 w-3.5 shrink-0" />
+                {/* A long address breaks onto the next line instead of running out of the side panel (phones). */}
+                <span className="min-w-0 break-all">{e.email}</span>
               </a>
             ) : (
-              <span className="inline-flex items-center gap-1" title="Masked for your role">
-                <Mail className="h-3.5 w-3.5" />
-                {e.email}
+              <span className="inline-flex max-w-full min-w-0 items-center gap-1" title="Masked for your role">
+                <Mail className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 break-all">{e.email}</span>
               </span>
             )
           ) : null}

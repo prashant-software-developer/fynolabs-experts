@@ -36,7 +36,8 @@ import { Input, Select } from "@/components/ui/field";
 import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { PageSummary, Pagination } from "@/components/ui/pagination";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { FilterSelect, ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { deleteListView, saveListView, updateListView } from "../list-view-actions";
 import { createAccount, setAccountStage } from "./actions";
@@ -205,7 +206,9 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 ) : null}
                 <Th>Account</Th>
                 {shownCols.map((c) => (
-                  <Th key={c.id}>{c.label}</Th>
+                  <Th key={c.id} className={COL_FROM[c.id]}>
+                    {c.label}
+                  </Th>
                 ))}
               </THead>
               <TBody>
@@ -221,12 +224,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                         <OrgLogo name={c.name} domain={c.domain} size={32} />
                         <div className="min-w-0">
                           <span className="flex min-w-0 items-center">
-                            <RowLink href={hrefWith("/admin/accounts", sp, { view: c.id, new: null, ok: null, error: null })} className="block max-w-60 truncate" title={c.name}>
+                            <RowLink href={hrefWith("/admin/accounts", sp, { view: c.id, new: null, ok: null, error: null })} className="block max-w-44 truncate 2xl:max-w-60" title={c.name}>
                               {c.name}
                             </RowLink>
                             <PriorityDot priority={c.priority} />
                           </span>
-                          <div className="max-w-60 truncate text-[13px] text-muted-foreground" title={c.tags.length ? c.tags.join(", ") : undefined}>
+                          <div className="max-w-44 truncate text-[13px] text-muted-foreground 2xl:max-w-60" title={c.tags.length ? c.tags.join(", ") : undefined}>
                             {label(c.kind)}
                             {c.tags.length ? ` · ${c.tags.join(", ")}` : ""}
                           </div>
@@ -234,7 +237,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                       </div>
                     </Td>
                     {shownCols.map((col) => (
-                      <AccountCell key={col.id} id={col.id} c={c} today={today} />
+                      <AccountCell key={col.id} id={col.id} c={c} today={today} hide={COL_FROM[col.id]} />
                     ))}
                   </tr>
                 ))}
@@ -314,68 +317,72 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function AccountCell({ id, c, today }: { id: string; c: CompanyRow; today: string }) {
+// Secondary columns show from 1536px so the default set fits beside the sidebar at 1366-1440
+// (14 Dec 2026 UI review: the table was 268px wider than the content at 1440 and cut "Due").
+const COL_FROM: Record<string, string | undefined> = { route: showFrom["2xl"], location: showFrom["2xl"], tags: showFrom["2xl"], added: showFrom["2xl"], updated: showFrom["2xl"], activity: showFrom.xl, line: showFrom.xl, kind: showFrom.xl };
+
+function AccountCell({ id, c, today, hide }: { id: string; c: CompanyRow; today: string; hide?: string }) {
   switch (id) {
     case "stage":
       return (
-        <Td>
-          <StageBar stage={c.stage} />
+        <Td className={hide}>
+          <StageBar stage={c.stage} width={104} />
         </Td>
       );
     case "owner":
       return (
-        <Td className="whitespace-nowrap">
-          <Person name={ownerLabel(c)} className="max-w-40" />
+        <Td className={cn("whitespace-nowrap", hide)}>
+          <Person name={ownerLabel(c)} className="max-w-32 2xl:max-w-40" />
         </Td>
       );
     case "next":
       return (
-        <Td>
-          <span className="line-clamp-2 max-w-80 min-w-52" title={c.nextStep ?? undefined}>
+        <Td className={hide}>
+          <span className="line-clamp-2 max-w-72 min-w-40 2xl:max-w-80 2xl:min-w-52" title={c.nextStep ?? undefined}>
             {c.nextStep ?? <span className="text-muted-foreground/70">–</span>}
           </span>
         </Td>
       );
     case "due":
       return (
-        <Td className="whitespace-nowrap">
+        <Td className={cn("whitespace-nowrap", hide)}>
           <DueChip due={c.nextStepDue} today={today} stage={c.stage} />
         </Td>
       );
     case "route":
       return (
-        <Td>
+        <Td className={hide}>
           <span className="block max-w-48 truncate text-[13px] text-foreground/75" title={c.bestRoute ?? undefined}>
             {c.bestRoute ?? "–"}
           </span>
         </Td>
       );
     case "kind":
-      return <Td className="whitespace-nowrap">{label(c.kind)}</Td>;
+      return <Td className={cn("whitespace-nowrap", hide)}>{label(c.kind)}</Td>;
     case "line":
-      return <Td className="whitespace-nowrap">{crmLabel(c.businessLine)}</Td>;
+      return <Td className={cn("whitespace-nowrap", hide)}>{crmLabel(c.businessLine)}</Td>;
     case "priority":
-      return <Td className="whitespace-nowrap">{crmLabel(c.priority)}</Td>;
+      return <Td className={cn("whitespace-nowrap", hide)}>{crmLabel(c.priority)}</Td>;
     case "tags":
-      return <Td>{c.tags.length ? <div className="w-44"><Chips items={c.tags} max={2} oneLine /></div> : <span className="text-muted-foreground/70">–</span>}</Td>;
+      return <Td className={hide}>{c.tags.length ? <div className="w-44"><Chips items={c.tags} max={2} oneLine /></div> : <span className="text-muted-foreground/70">–</span>}</Td>;
     case "people":
-      return <Td className="tabular">{c.people}</Td>;
+      return <Td className={cn("tabular", hide)}>{c.people}</Td>;
     case "location":
       return (
-        <Td>
+        <Td className={hide}>
           <span className="block max-w-40 truncate" title={c.location ?? undefined}>
             {c.location ?? "–"}
           </span>
         </Td>
       );
     case "activity":
-      return <Td className="whitespace-nowrap text-[13px] text-muted-foreground">{c.lastActivityAt ? ago(c.lastActivityAt) : "–"}</Td>;
+      return <Td className={cn("whitespace-nowrap text-[13px] text-muted-foreground", hide)}>{c.lastActivityAt ? ago(c.lastActivityAt) : "–"}</Td>;
     case "added":
-      return <Td className="whitespace-nowrap text-[13px] text-muted-foreground">{fmtDate(c.createdAt)}</Td>;
+      return <Td className={cn("whitespace-nowrap text-[13px] text-muted-foreground", hide)}>{fmtDate(c.createdAt)}</Td>;
     case "updated":
-      return <Td className="whitespace-nowrap text-[13px] text-muted-foreground">{ago(c.updatedAt)}</Td>;
+      return <Td className={cn("whitespace-nowrap text-[13px] text-muted-foreground", hide)}>{ago(c.updatedAt)}</Td>;
     default:
-      return <Td>–</Td>;
+      return <Td className={hide}>–</Td>;
   }
 }
 
@@ -480,7 +487,9 @@ function Board({ view, sp, today, edit, here }: { view: ReturnType<typeof compan
                   <span className="flex items-center gap-2.5">
                     <OrgLogo name={c.name} domain={c.domain} size={28} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">{c.name}</span>
+                      <span className="line-clamp-2 text-sm font-medium break-words text-foreground group-hover:text-primary" title={c.name}>
+                        {c.name}
+                      </span>
                       <span className="block truncate text-[13px] text-muted-foreground">{label(c.kind)}</span>
                     </span>
                     <PriorityDot priority={c.priority} />

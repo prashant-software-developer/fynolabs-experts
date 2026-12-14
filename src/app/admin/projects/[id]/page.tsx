@@ -21,7 +21,7 @@ import { SubmitButton } from "@/components/ui/client";
 import { cn } from "@/components/ui/cn";
 import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback";
 import { Checkbox, Field, FieldRow, Input, Select, Textarea } from "@/components/ui/field";
-import { FactsBar, PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
+import { FactName, FactsBar, PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
 import { Person } from "@/components/ui/avatar";
 import { OrgLogo } from "@/components/crm/org-logo";
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
@@ -91,7 +91,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <FlashFromParams ok={one(sp.ok)} error={one(sp.error)} />
       <FactsBar
         items={[
-          { label: "Partner", value: p.companyId ? <span className="inline-flex min-w-0 items-center gap-2"><OrgLogo name={p.companyName ?? ""} size={22} /><span className="truncate">{p.companyName}</span></span> : "Our own", href: p.companyId ? `/admin/accounts?view=${p.companyId}` : undefined },
+          { label: "Partner", value: p.companyId ? <FactName media={<OrgLogo name={p.companyName ?? ""} size={22} />} name={p.companyName ?? ""} /> : "Our own", href: p.companyId ? `/admin/accounts?view=${p.companyId}` : undefined },
           { label: "Owner", value: owner ? <Person name={owner} /> : null },
           { label: "Platform", value: p.platformId ? p.platformName : null, href: p.platformId ? `/admin/platforms/${p.platformId}` : undefined },
           { label: "Dates", value: p.startsOn || p.endsOn ? `${p.startsOn ? shortDay(p.startsOn, today) : "–"} → ${p.endsOn ? shortDay(p.endsOn, today) : "open"}` : null },

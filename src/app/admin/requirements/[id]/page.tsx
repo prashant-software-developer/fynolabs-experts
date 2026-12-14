@@ -311,12 +311,12 @@ async function SubmissionsTab({
               Included ({plan.included.length}): {plan.included.map((l) => l.expert.fullName).join(", ")}
             </p>
           ) : (
-            <p className="text-muted-foreground">Nobody can be exported yet.</p>
+            <EmptyState title="Nobody can be exported yet" description="People show here once they have an open submission on this requirement and said yes to sharing their CV." padded={false} />
           )}
           {plan.missingCv.length ? <Notice tone="warning">No CV on file for {plan.missingCv.join(", ")}: their row has an empty Résumé filename.</Notice> : null}
           {plan.skipped.length ? (
             <Notice tone="warning" title={`Left out (${plan.skipped.length})`}>
-              <ul className="list-inside list-disc">
+              <ul className="list-disc space-y-0.5 pl-5">
                 {plan.skipped.map((s) => (
                   <li key={s.name}>
                     {s.name}: {s.reason}

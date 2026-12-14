@@ -68,11 +68,15 @@ export function Select({
   );
 }
 
+/**
+ * A checkbox with its label, on a line of its own (14 Dec 2026 UI review: as an inline element two
+ * checkboxes, or a checkbox and a Save button, ran together on one line). A long label wraps beside it.
+ */
 export function Checkbox({ label, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (
-    <label className={cn("inline-flex cursor-pointer items-center gap-2 text-sm text-foreground/80", className)}>
-      <input type="checkbox" className="h-4 w-4 shrink-0 rounded-sm border-input" {...props} />
-      {label}
+    <label className={cn("flex w-fit max-w-full cursor-pointer items-start gap-2 text-sm text-foreground/80", className)}>
+      <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 rounded-sm border-input" {...props} />
+      <span className="min-w-0">{label}</span>
     </label>
   );
 }

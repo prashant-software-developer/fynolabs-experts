@@ -33,7 +33,7 @@ export function JobsSyncPanel({ available }: { available: boolean }) {
               {result.dryRun ? null : <> · {result.cvsLinked} CVs linked</>}
             </p>
             {result.notes.length ? (
-              <ul className="mt-2 list-inside list-disc text-xs">
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
                 {result.notes.slice(0, 20).map((n) => (
                   <li key={n}>{n}</li>
                 ))}

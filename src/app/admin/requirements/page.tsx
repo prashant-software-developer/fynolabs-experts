@@ -12,7 +12,7 @@ import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { FilterSelect, ResultCount, Toolbar } from "@/components/ui/toolbar";
 import { OrgLogo } from "@/components/crm/org-logo";
 import { PageHeader, Section } from "@/components/ui/layout";
-import { CellStack, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 
 export const metadata = { title: "Requirements" };
@@ -58,20 +58,28 @@ export default async function RequirementsPage({ searchParams }: { searchParams:
               <Th>Partner</Th>
               <Th>Status</Th>
               <Th>Filled</Th>
-              <Th>With partner</Th>
-              <Th>Must-have</Th>
+              <Th className={showFrom.xl}>With partner</Th>
+              <Th className={showFrom["2xl"]}>Must-have</Th>
               <Th>Deadline</Th>
             </THead>
             <TBody>
               {rows.map((r) => (
                 <Tr key={r.req.id}>
-                  <Td className="min-w-56">
-                    <CellStack primary={<Link href={`/admin/requirements/${r.req.id}`} className="font-medium text-foreground hover:text-primary">{r.req.title}</Link>} secondary={r.req.externalRef} />
+                  <Td>
+                    {/* Two lines at most, so one long title can't take the table's width (14 Dec 2026 UI review). */}
+                    <div className="max-w-md min-w-56">
+                      <Link href={`/admin/requirements/${r.req.id}`} className="line-clamp-2 font-medium text-foreground hover:text-primary" title={r.req.title}>
+                        {r.req.title}
+                      </Link>
+                      {r.req.externalRef ? <div className="truncate text-[13px] text-muted-foreground">{r.req.externalRef}</div> : null}
+                    </div>
                   </Td>
                   <Td>
-                    <span className="inline-flex max-w-56 items-center gap-2">
+                    <span className="flex max-w-48 items-center gap-2">
                       <OrgLogo name={r.partnerName ?? ""} size={22} />
-                      <span className="truncate">{r.partnerName}</span>
+                      <span className="min-w-0 truncate" title={r.partnerName ?? undefined}>
+                        {r.partnerName}
+                      </span>
                     </span>
                   </Td>
                   <Td>
@@ -80,9 +88,11 @@ export default async function RequirementsPage({ searchParams }: { searchParams:
                   <Td className="whitespace-nowrap">
                     <FillMeter filled={r.filled} slots={r.req.slots} />
                   </Td>
-                  <Td className="tabular">{r.sent}</Td>
-                  <Td>
-                    <Chips items={r.req.mustSkills} max={3} />
+                  <Td className={`tabular ${showFrom.xl}`}>{r.sent}</Td>
+                  <Td className={showFrom["2xl"]}>
+                    <div className="max-w-64">
+                      <Chips items={r.req.mustSkills} max={3} />
+                    </div>
                   </Td>
                   <Td className="whitespace-nowrap">{fmtDate(r.req.deadline)}</Td>
                 </Tr>
@@ -92,10 +102,18 @@ export default async function RequirementsPage({ searchParams }: { searchParams:
         ) : (
           <EmptyState
             size="page"
-            title={view === "active" ? "No open requirements" : "Nothing here"}
-            description="When a partner sends a new need, paste it in and the hub finds matching experts."
+            title={view === "active" ? "No open requirements" : view === "filled" ? "No filled requirements" : view === "closed" ? "No closed requirements" : "No requirements yet"}
+            description={
+              partnerId
+                ? "Nothing for this partner here. Clear the partner filter to see the rest."
+                : view === "filled"
+                  ? "Requirements marked filled show here."
+                  : view === "closed"
+                    ? "Requirements marked closed show here."
+                    : "When a partner sends a new need, paste it in and the hub finds matching experts."
+            }
             action={
-              canCreate ? (
+              canCreate && (view === "active" || view === "all") && !partnerId ? (
                 <ButtonLink href="/admin/requirements/new" variant="primary">
                   New requirement
                 </ButtonLink>

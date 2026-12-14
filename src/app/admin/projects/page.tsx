@@ -18,7 +18,8 @@ import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback"
 import { Field, FieldRow, Input, Select } from "@/components/ui/field";
 import { PageHeader, Section, Stat, StatGrid } from "@/components/ui/layout";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 import { createProjectForm } from "./actions";
@@ -85,8 +86,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             <THead>
               <Th>Project</Th>
               <Th>Code</Th>
-              <Th className="text-right">Roles</Th>
-              <Th className="text-right">Target</Th>
+              <Th className={showFrom.xl}>Roles</Th>
+              <Th className={showFrom.xl}>Target</Th>
               <Th>Owner</Th>
               <Th>Status</Th>
             </THead>
@@ -94,18 +95,18 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               {view.rows.map((p) => (
                 <tr key={p.id} className="row-hover relative">
                   <Td>
-                    <RowLink href={hrefWith("/admin/projects", sp, { view: p.id, new: null, ok: null, error: null })} className="block max-w-80 truncate">
+                    <RowLink href={hrefWith("/admin/projects", sp, { view: p.id, new: null, ok: null, error: null })} className="block max-w-80 truncate" title={p.name}>
                       {p.name}
                     </RowLink>
-                    <span className="block text-[13px] text-muted-foreground">
+                    <span className="block max-w-80 truncate text-[13px] text-muted-foreground">
                       {p.companyName ?? "Our own"} · {crmLabel(p.kind)}
                     </span>
                   </Td>
                   <Td>
                     <CodeTag code={p.code} />
                   </Td>
-                  <Td className="tabular">{p.roles}</Td>
-                  <Td className="tabular">{p.targetCount ?? "–"}</Td>
+                  <Td className={cn("tabular", showFrom.xl)}>{p.roles}</Td>
+                  <Td className={cn("tabular", showFrom.xl)}>{p.targetCount ?? "–"}</Td>
                   <Td>
                     <Person name={ownerOf(p)} className="max-w-40" />
                   </Td>

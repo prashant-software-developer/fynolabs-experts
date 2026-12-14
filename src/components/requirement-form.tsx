@@ -82,7 +82,7 @@ export function RequirementForm({
           {found ? (
             <Notice tone={found.length ? "info" : "warning"} title={found.length ? "Picked up" : "Nothing recognised: fill the fields by hand."}>
               {found.length ? (
-                <ul className="list-inside list-disc">
+                <ul className="list-disc space-y-0.5 pl-5">
                   {found.map((f) => (
                     <li key={f}>{f}</li>
                   ))}

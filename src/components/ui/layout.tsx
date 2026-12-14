@@ -34,8 +34,10 @@ export function PageHeader({
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {back.label}
         </Link>
       ) : null}
+      {/* The title takes the room and wraps; the actions keep their place at the top right (a long
+          title used to push them under it, left-aligned). On a phone they drop under the title. */}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 flex-[1_1_22rem] items-center gap-4">
           {media ? <div className="shrink-0">{media}</div> : null}
           <div className="min-w-0 space-y-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -46,7 +48,7 @@ export function PageHeader({
             {meta ? <div className="flex flex-wrap items-center gap-2 pt-1 text-sm text-foreground/80">{meta}</div> : null}
           </div>
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     </header>
   );
@@ -118,9 +120,11 @@ export function Stat({
 }) {
   const body = (
     <>
-      <div className="truncate text-[13px] font-medium text-muted-foreground">{label}</div>
+      <div className="truncate text-[13px] font-medium text-muted-foreground" title={label}>
+        {label}
+      </div>
       <div className="mt-2 flex items-end justify-between gap-3">
-        <div className="figure min-w-0 truncate text-foreground">{value}</div>
+        <div className="figure min-w-0 break-words text-foreground">{value}</div>
         {trend ? <Sparkline values={trend} className="mb-0.5" /> : null}
       </div>
       {delta ? <DeltaText className="mt-1.5 flex" label={delta.label} dir={delta.dir} good={delta.good} /> : null}
@@ -138,7 +142,10 @@ export function Stat({
   );
 }
 
-const STAT_COLUMNS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-4", many: "md:grid-cols-4 xl:grid-cols-6" } as const;
+// Four a row only from 1280px: between 768 and 1279 (the sidebar takes 240px from 1024) a quarter of
+// the content is ~170px and figures like "$1,280.00" or labels like "Waiting for a signature" were cut
+// (14 Dec 2026 UI review). Three a row from 768 still fit.
+const STAT_COLUMNS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "xl:grid-cols-4", many: "md:grid-cols-3 2xl:grid-cols-6" } as const;
 
 export function StatGrid({ children, columns = 4 }: { children: ReactNode; columns?: keyof typeof STAT_COLUMNS }) {
   return <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", STAT_COLUMNS[columns])}>{children}</div>;
@@ -152,14 +159,27 @@ export function FactsBar({ items, className }: { items: { label: string; value: 
   return (
     <dl className={cn("mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-card sm:flex sm:divide-x sm:divide-border", className)}>
       {items.map((i) => {
-        const value = i.value ?? <span className="text-muted-foreground/70">–</span>;
+        // One line everywhere, ending in "…" when it doesn't fit (14 Dec 2026 UI review: a partner name
+        // with its logo was cut mid-letter, and a plain name wrapped to six lines). Text gets its own
+        // truncating span and a tooltip; a logo + name passes FactName, which truncates the name.
+        const text = typeof i.value === "string" || typeof i.value === "number";
+        const value =
+          i.value == null || i.value === "" ? (
+            <span className="text-muted-foreground/70">–</span>
+          ) : text ? (
+            <span className="min-w-0 truncate" title={String(i.value)}>
+              {i.value}
+            </span>
+          ) : (
+            i.value
+          );
         return (
           // A fact with `href` is clickable as a whole (the link's ::after covers the cell).
           <div key={i.label} className={cn("relative min-w-0 flex-1 px-5 py-4", i.href && "transition-colors hover:bg-foreground/[0.02]")}>
             <dt className="quiet-label truncate">{i.label}</dt>
             <dd className="mt-1.5 flex min-h-6 min-w-0 items-center text-[15px] text-foreground">
               {i.href ? (
-                <Link href={i.href} className="min-w-0 truncate after:absolute after:inset-0 after:content-[''] hover:text-primary">
+                <Link href={i.href} className="flex min-w-0 items-center after:absolute after:inset-0 after:content-[''] hover:text-primary">
                   {value}
                 </Link>
               ) : (
@@ -171,6 +191,18 @@ export function FactsBar({ items, className }: { items: { label: string; value: 
         );
       })}
     </dl>
+  );
+}
+
+/** A FactsBar value with a logo or avatar before a name: the name truncates with "…" (and a tooltip). */
+export function FactName({ media, name }: { media?: ReactNode; name: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {media ? <span className="shrink-0">{media}</span> : null}
+      <span className="min-w-0 truncate" title={name}>
+        {name}
+      </span>
+    </span>
   );
 }
 

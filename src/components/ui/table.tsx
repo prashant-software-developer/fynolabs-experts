@@ -11,12 +11,14 @@ import { ScrollFade } from "./scroll-fade";
  * Its header cells sit at z-20, under the admin top bar (z-40) and its account menu: at z-30 they
  * painted over the open account menu (4 Dec 2026, Prashant's screenshot on Platforms).
  * `dense`: 48px rows and tighter columns, for wide tables with many columns.
+ * Cells are 12px apart on each side below 1536px and 16px from there (14 Dec 2026 UI review: most
+ * list tables were 100-480px wider than the content at 1440 and cut their last column).
  */
 export function Table({ children, className, sticky, dense }: { children: ReactNode; className?: string; sticky?: boolean; dense?: boolean }) {
   return (
     <div
       className={cn(
-        sticky ? "max-h-[calc(100vh-14rem)] min-h-0 overflow-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20[&_thead_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]" : "overflow-x-auto",
+        sticky ? "max-h-[calc(100vh-14rem)] min-h-0 overflow-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]" : "overflow-x-auto",
         dense && "[&_td]:h-12 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6",
         className,
       )}
@@ -42,8 +44,21 @@ export function THead({ children }: { children: ReactNode }) {
  */
 const leftOnly = (c?: string) => c?.replace(/(^|\s)(?:[\w-]+:)*text-(?:right|center|end|start)(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
 
+/**
+ * Secondary columns that only show from a width up (pass to both the Th and the Td), so a list
+ * fits beside the sidebar: `showFrom.xl` from 1280px, `showFrom["2xl"]` from 1536px.
+ */
+export const showFrom = { md: "hidden md:table-cell", lg: "hidden lg:table-cell", xl: "hidden xl:table-cell", "2xl": "hidden 2xl:table-cell" } as const;
+
+/**
+ * The same by the width of the box the table sits in (an `@container` ancestor), for tables in the
+ * record pages' centre panel, which is ~570px beside two side panels at 1440 but full width below
+ * 1280 (14 Dec 2026 UI review: their tables cut their last columns at 1440). `"2xl"`: from 672px.
+ */
+export const showInBox = { xl: "hidden @xl:table-cell", "2xl": "hidden @2xl:table-cell", "3xl": "hidden @3xl:table-cell" } as const;
+
 export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("h-11 bg-canvas px-4 text-left align-middle text-[13px] font-medium whitespace-nowrap text-muted-foreground first:pl-6 last:pr-6", leftOnly(className))} {...props} />;
+  return <th className={cn("h-11 bg-canvas px-3 text-left align-middle text-[13px] font-medium whitespace-nowrap text-muted-foreground first:pl-6 last:pr-6 2xl:px-4 2xl:first:pl-6 2xl:last:pr-6", leftOnly(className))} {...props} />;
 }
 
 export function SortTh({ label, sortKey, current, dir, hrefFor, className }: { label: string; sortKey: string; current: string; dir: "asc" | "desc"; hrefFor: (sort: string, dir: "asc" | "desc") => string; className?: string }) {
@@ -70,7 +85,7 @@ export function Tr({ children, className }: { children: ReactNode; className?: s
 }
 
 export function Td({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("h-14 px-4 py-2.5 text-left align-middle text-foreground/90 first:pl-6 last:pr-6", leftOnly(className))} {...props} />;
+  return <td className={cn("h-14 px-3 py-2.5 text-left align-middle text-foreground/90 first:pl-6 last:pr-6 2xl:px-4 2xl:first:pl-6 2xl:last:pr-6", leftOnly(className))} {...props} />;
 }
 
 /** Primary text in a cell with a quiet second line under it (a name and its email, a job and its link). */

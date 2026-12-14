@@ -17,7 +17,8 @@ import { EmptyState, FlashFromParams } from "@/components/ui/feedback";
 import { PageHeader, Section } from "@/components/ui/layout";
 import { Pagination } from "@/components/ui/pagination";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { CountTabs, Email, Facts, PanelBlock, SectionBlocked, StageBadge } from "@/components/talent/bits";
 import { PendingButton } from "@/components/talent/client";
 import { markHandled } from "./actions";
@@ -101,7 +102,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 <Th>Name</Th>
                 <Th>Came in for</Th>
                 <Th>Stage</Th>
-                <Th>Received</Th>
+                <Th className={showFrom.xl}>Received</Th>
                 <Th>Status</Th>
               </THead>
               <TBody>
@@ -115,24 +116,28 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                         </Td>
                       ) : null}
                       <Td>
-                        <div className="flex items-center gap-3">
+                        <div className="flex max-w-xs items-center gap-3">
                           <Avatar name={r.name} />
                           <div className="min-w-0">
-                            <Link href={hrefWith("/admin/applications", sp, { a: r.id, ok: null, error: null })} scroll={false} className="font-medium text-foreground hover:text-primary">
+                            <Link href={hrefWith("/admin/applications", sp, { a: r.id, ok: null, error: null })} scroll={false} className="block truncate font-medium text-foreground hover:text-primary" title={r.name}>
                               {r.name}
                             </Link>
-                            <div className="max-w-xs truncate text-[13px] text-muted-foreground">
+                            <div className="truncate text-[13px] text-muted-foreground">
                               <Email value={r.email} contact={contact} />
                               {r.headline ? ` · ${r.headline}` : ""}
                             </div>
                           </div>
                         </div>
                       </Td>
-                      <Td>{r.isTalentCall ? "Talent form" : r.jobTitle}</Td>
+                      <Td>
+                        <span className="line-clamp-2 max-w-64 min-w-36" title={r.isTalentCall ? undefined : (r.jobTitle ?? undefined)}>
+                          {r.isTalentCall ? "Talent form" : r.jobTitle}
+                        </span>
+                      </Td>
                       <Td>
                         <StageBadge stage={r.stage} />
                       </Td>
-                      <Td className="whitespace-nowrap" title={fmtDateTime(r.createdAt)}>
+                      <Td className={cn("whitespace-nowrap", showFrom.xl)} title={fmtDateTime(r.createdAt)}>
                         {ago(r.createdAt)}
                       </Td>
                       <Td>

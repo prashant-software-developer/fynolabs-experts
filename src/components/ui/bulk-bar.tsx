@@ -98,7 +98,7 @@ export function BulkMenu({ label, icon, children, wide }: { label: string; icon?
         {label}
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
       </summary>
-      <div className={cn("z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-3 shadow-raised max-sm:fixed max-sm:inset-x-4 sm:absolute sm:left-0", wide ? "sm:w-96" : "sm:w-72")}>{children}</div>
+      <div className={cn("z-40 mt-1 space-y-3 rounded-md border border-border bg-popover p-3 shadow-raised max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:max-h-[75vh] max-sm:overflow-y-auto sm:absolute sm:left-0", wide ? "sm:w-96" : "sm:w-72")}>{children}</div>
     </Popover>
   );
 }

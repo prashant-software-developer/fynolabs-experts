@@ -14,7 +14,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback";
 import { PageHeader, Section } from "@/components/ui/layout";
 import { PanelSection, SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { ResultCount, SearchField, Toolbar } from "@/components/ui/toolbar";
 
@@ -70,10 +71,10 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
               <Th>Platform</Th>
               <Th>Type</Th>
               <Th>Status</Th>
-              <Th>Website</Th>
-              <Th>Referral link</Th>
+              <Th className={showFrom.xl}>Website</Th>
+              <Th className={showFrom["2xl"]}>Referral link</Th>
               <Th className="text-right">Referred</Th>
-              <Th>Updated</Th>
+              <Th className={showFrom.xl}>Updated</Th>
             </THead>
             <TBody>
               {view.rows.map((p) => (
@@ -81,19 +82,23 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                   <Td>
                     <div className="flex items-center gap-3">
                       <OrgLogo name={p.name} logoUrl={p.logoUrl} domain={p.domain} size={32} />
-                      <RowLink href={hrefWith("/admin/platforms", sp, { view: p.id, ok: null, error: null })} className="max-w-56 truncate">
+                      <RowLink href={hrefWith("/admin/platforms", sp, { view: p.id, ok: null, error: null })} className="max-w-56 truncate" title={p.name}>
                         {p.name}
                       </RowLink>
                     </div>
                   </Td>
-                  <Td>{crmLabel(p.kind)}</Td>
+                  <Td className="whitespace-nowrap">{crmLabel(p.kind)}</Td>
                   <Td>
                     <StatusChip value={p.status} ctx="platform_status" />
                   </Td>
-                  <Td className="text-foreground/80">{p.domain ?? <span className="text-muted-foreground/70">No website yet</span>}</Td>
-                  <Td>{p.referralUrl ? <span className="text-foreground/85">Referral link saved</span> : <span className="text-muted-foreground/70">No referral link</span>}</Td>
+                  <Td className={cn("text-foreground/80", showFrom.xl)}>
+                    <span className="block max-w-48 truncate" title={p.domain ?? undefined}>
+                      {p.domain ?? <span className="text-muted-foreground/70">No website yet</span>}
+                    </span>
+                  </Td>
+                  <Td className={cn("whitespace-nowrap", showFrom["2xl"])}>{p.referralUrl ? <span className="text-foreground/85">Referral link saved</span> : <span className="text-muted-foreground/70">No referral link</span>}</Td>
                   <Td className="tabular">{p.referred}</Td>
-                  <Td className="text-[13px] whitespace-nowrap text-muted-foreground">{updatedText(p)}</Td>
+                  <Td className={cn("text-[13px] whitespace-nowrap text-muted-foreground", showFrom.xl)}>{updatedText(p)}</Td>
                 </tr>
               ))}
             </TBody>

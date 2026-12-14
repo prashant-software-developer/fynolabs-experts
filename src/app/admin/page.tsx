@@ -25,7 +25,7 @@ import { OrgLogo } from "@/components/crm/org-logo";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, NoAccess, Notice } from "@/components/ui/feedback";
 import { PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 
 // Absolute: the admin layout's "%s · Expert Hub" template only reaches the pages below this segment.
 export const metadata = { title: { absolute: "Dashboard · Expert Hub" } };
@@ -127,7 +127,7 @@ export default async function DashboardPage() {
                   {liveJobs.slice(0, 8).map(({ job, applicants, newApplicants: fresh }) => (
                     <Tr key={job.id}>
                       <Td>
-                        <Link href={`/admin/jobs/${job.id}?tab=applicants`} className="font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/jobs/${job.id}?tab=applicants`} className="line-clamp-2 min-w-48 font-medium text-foreground hover:text-primary" title={job.title}>
                           {job.title}
                         </Link>
                       </Td>
@@ -183,14 +183,14 @@ export default async function DashboardPage() {
                 <Th>Partner</Th>
                 <Th>Status</Th>
                 <Th>Open slots</Th>
-                <Th>In progress</Th>
+                <Th className={showFrom.xl}>In progress</Th>
                 <Th>Deadline</Th>
               </THead>
               <TBody>
                 {d.openReqs.map((r) => (
                   <Tr key={r.id}>
                     <Td>
-                      <Link href={`/admin/requirements/${r.id}`} className="font-medium text-foreground hover:text-primary">
+                      <Link href={`/admin/requirements/${r.id}`} className="line-clamp-2 max-w-md min-w-40 font-medium text-foreground hover:text-primary" title={r.title}>
                         {r.title}
                       </Link>
                     </Td>
@@ -200,10 +200,10 @@ export default async function DashboardPage() {
                     <Td>
                       <StatusBadge value={r.status} />
                     </Td>
-                    <Td className="tabular">
+                    <Td className="tabular whitespace-nowrap">
                       {Math.max(0, r.slots - r.filled)} of {r.slots}
                     </Td>
-                    <Td className="tabular">{r.inPlay}</Td>
+                    <Td className={`tabular ${showFrom.xl}`}>{r.inPlay}</Td>
                     <Td className="whitespace-nowrap">{fmtDate(r.deadline)}</Td>
                   </Tr>
                 ))}
@@ -220,7 +220,7 @@ export default async function DashboardPage() {
               <THead>
                 <Th>Expert</Th>
                 <Th>Requirement</Th>
-                <Th>Partner</Th>
+                <Th className={showFrom.xl}>Partner</Th>
                 <Th>Status</Th>
                 <Th>Waiting</Th>
               </THead>
@@ -230,17 +230,17 @@ export default async function DashboardPage() {
                   return (
                     <Tr key={w.id}>
                       <Td>
-                        <Link href={`/admin/experts/${w.expertId}`} className="inline-flex items-center gap-3 font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/experts/${w.expertId}`} className="inline-flex max-w-56 items-center gap-3 font-medium text-foreground hover:text-primary" title={w.expertName}>
                           <Avatar name={w.expertName} />
-                          {w.expertName}
+                          <span className="min-w-0 truncate">{w.expertName}</span>
                         </Link>
                       </Td>
                       <Td>
-                        <Link href={`/admin/requirements/${w.reqId}?tab=submissions`} className="hover:text-primary">
+                        <Link href={`/admin/requirements/${w.reqId}?tab=submissions`} className="line-clamp-2 max-w-sm min-w-40 hover:text-primary" title={w.reqTitle}>
                           {w.reqTitle}
                         </Link>
                       </Td>
-                      <Td>
+                      <Td className={showFrom.xl}>
                         <Partner name={w.partnerName} />
                       </Td>
                       <Td>
@@ -263,9 +263,9 @@ export default async function DashboardPage() {
               <THead>
                 <Th>Expert</Th>
                 <Th>Project</Th>
-                <Th>Partner</Th>
+                <Th className={showFrom.xl}>Partner</Th>
                 <Th>Since</Th>
-                <Th className="text-right">Hours / tasks</Th>
+                <Th className={showFrom.xl}>Hours / tasks</Th>
                 {money ? <Th className="text-right">Earned</Th> : null}
                 {money ? <Th className="text-right">Revenue</Th> : null}
               </THead>
@@ -276,17 +276,17 @@ export default async function DashboardPage() {
                     <Tr key={a.p.id}>
                       <Td>{a.expertName ? <Person name={a.expertName} size="md" className="font-medium text-foreground" /> : <span className="text-muted-foreground/70">Deleted expert</span>}</Td>
                       <Td>
-                        <Link href={`/admin/placements/${a.p.id}`} className="hover:text-primary">
+                        <Link href={`/admin/placements/${a.p.id}`} className="line-clamp-2 max-w-64 min-w-32 hover:text-primary" title={a.p.projectName}>
                           {a.p.projectName}
                         </Link>
                       </Td>
-                      <Td>
+                      <Td className={showFrom.xl}>
                         <Partner name={a.partnerName} />
                       </Td>
-                      <Td>{fmtDate(a.p.startDate)}</Td>
-                      <Td className="tabular text-right">{a.p.basis === "per_task" ? `${a.p.tasksAccepted ?? 0} tasks` : `${a.p.hoursApproved ?? 0} h`}</Td>
-                      {money ? <Td className="tabular text-right">{formatMoney(m.earned, a.p.currency)}</Td> : null}
-                      {money ? <Td className="tabular text-right">{formatMoney(m.revenue, a.p.currency)}</Td> : null}
+                      <Td className="whitespace-nowrap">{fmtDate(a.p.startDate)}</Td>
+                      <Td className={`tabular whitespace-nowrap ${showFrom.xl}`}>{a.p.basis === "per_task" ? `${a.p.tasksAccepted ?? 0} tasks` : `${a.p.hoursApproved ?? 0} h`}</Td>
+                      {money ? <Td className="tabular whitespace-nowrap">{formatMoney(m.earned, a.p.currency)}</Td> : null}
+                      {money ? <Td className="tabular whitespace-nowrap">{formatMoney(m.revenue, a.p.currency)}</Td> : null}
                     </Tr>
                   );
                 })}
@@ -318,9 +318,9 @@ export default async function DashboardPage() {
 function Partner({ name }: { name: string | null | undefined }) {
   if (!name) return <span className="text-muted-foreground/70">–</span>;
   return (
-    <span className="inline-flex max-w-56 items-center gap-2">
+    <span className="inline-flex max-w-48 items-center gap-2" title={name}>
       <OrgLogo name={name} size={22} />
-      <span className="truncate">{name}</span>
+      <span className="min-w-0 truncate">{name}</span>
     </span>
   );
 }

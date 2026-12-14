@@ -20,7 +20,8 @@ import { EmptyState, FlashFromParams, NoAccess } from "@/components/ui/feedback"
 import { AddMemberForm, ResetPasswordForm } from "@/components/team-forms";
 import { PageHeader, Section, Stack } from "@/components/ui/layout";
 import { SlideOver } from "@/components/ui/slide-over";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { cn } from "@/components/ui/cn";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { RoleChip } from "@/components/ui/role-chip";
 import { changeTeamRole, setTeamActive, setTeamScope } from "./actions";
 import { PartnerPicker } from "@/components/partner-picker";
@@ -76,7 +77,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <Th>Role</Th>
                 <Th>Partner scope</Th>
                 <Th>Access</Th>
-                <Th>Last sign-in</Th>
+                <Th className={showFrom.xl}>Last sign-in</Th>
                 <Th>Password</Th>
               </THead>
               <TBody>
@@ -86,7 +87,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       <div className="flex items-center gap-3">
                         <Avatar name={email} size="lg" />
                         <div className="min-w-0">
-                          <div className="font-medium text-foreground">{email}</div>
+                          <div className="max-w-48 truncate font-medium text-foreground 2xl:max-w-64" title={email}>
+                            {email}
+                          </div>
                           <div className="text-[13px] text-muted-foreground">{email === user.email ? "You · " : ""}set by ADMIN_EMAILS</div>
                         </div>
                       </div>
@@ -98,7 +101,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <Td>
                       <span className="text-[13px] text-muted-foreground">Always (bootstrap)</span>
                     </Td>
-                    <Td className="text-[13px] text-muted-foreground">Not on the list yet</Td>
+                    <Td className={cn("text-[13px] text-muted-foreground", showFrom.xl)}>Not on the list yet</Td>
                     <Td className="text-[13px] text-muted-foreground">Set on the server</Td>
                   </Tr>
                 ))}
@@ -114,7 +117,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <div className="flex items-start gap-3">
                           <Avatar name={m.name || m.email} size="lg" />
                           <div className="min-w-0">
-                            <div className="font-medium text-foreground">{m.email}</div>
+                            <div className="max-w-48 truncate font-medium text-foreground 2xl:max-w-64" title={m.email}>
+                              {m.email}
+                            </div>
                             <div className="text-[13px] text-muted-foreground">
                               {[self ? "You" : null, m.name, envAdmin ? "admin via ADMIN_EMAILS" : null].filter(Boolean).join(" · ") || " "}
                               <div>
@@ -172,7 +177,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           ) : null}
                         </form>
                       </Td>
-                      <Td className="whitespace-nowrap">{lastSignIn(m)}</Td>
+                      <Td className={cn("whitespace-nowrap", showFrom.xl)}>{lastSignIn(m)}</Td>
                       <Td className="whitespace-nowrap">
                         {self ? (
                           <Link href="/account/password" className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">
