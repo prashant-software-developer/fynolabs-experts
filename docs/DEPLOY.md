@@ -196,7 +196,11 @@ Email and password work on their own. "Continue with Google" and "Continue with 
 **Google:**
 
 1. [Google Cloud Console](https://console.cloud.google.com) → pick or create a project ("Expert Hub").
-2. **APIs & Services → OAuth consent screen**: user type **External** (experts use any Google account). App name "FynoLabs", support email, the site address, a link to `/privacy`. Scopes: `openid`, `email`, `profile` only. Then **Publish app** (status "In production"), so anyone can sign in.
+2. **Google Auth Platform** (it replaced "OAuth consent screen"):
+   - **Audience:** user type **External** (experts use any Google account), status **In production**, so anyone can sign in.
+   - **Branding:** app name "FynoLabs Experts" (the home page's name), support email, home page `https://experts.fynolabs.si`, privacy policy `https://experts.fynolabs.si/privacy` (the same link the home page has; Google checks they match), authorised domain `fynolabs.si`, verified in Search Console by an owner of the project (admin.fynolabs@gmail.com: Domain name provider).
+   - **Data Access:** `openid`, `email`, `profile` only (nothing sensitive, so no data-access review).
+   - **Brand verification:** Google shows the app name only once the branding is verified. **Verify branding** runs an automated check (minutes; a manual review takes 2–3 business days), then **Publish branding** within 7 days or it has to be checked again. Every later change to the name, logo, links or domains is a draft that needs verifying and publishing again. The privacy page's "Signing in with Google" says what the app does with Google data (name, email, verified flag only); keep it true if sign-in changes. For `fynolabs-experts` Google asked for this by 14 March 2027.
 3. **Credentials → Create credentials → OAuth client ID → Web application**:
    - Authorised JavaScript origins: `https://<your-domain>` (and `http://localhost:3000` for local tests)
    - Authorised redirect URIs: `https://<your-domain>/api/auth/callback/google` (and `http://localhost:3000/api/auth/callback/google`)
