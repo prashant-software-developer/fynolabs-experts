@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CookieChoiceButton } from "@/components/site/analytics";
 import { contactEmail, siteName, siteUrl } from "@/lib/site";
 
-const UPDATED = "5 December 2026";
+const UPDATED = "15 December 2026";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -37,6 +37,22 @@ export default function PrivacyPage() {
     [
       "Who sees it",
       `The ${name} team, with access limited by role. We share your profile and CV with an AI data partner only for roles you apply to, and only if you agreed to that on the form or in your profile. Partners see only the profiles we put forward to them. The services that host this site and send our emails handle it for us.`,
+    ],
+    [
+      "Signing in with Google",
+      <>
+        If you choose Continue with Google, Google shares your name and email address with us and confirms the email is verified. We use them only to create your account and sign you
+        in, keep them on your account, and add your name to your profile if it has none. We never get your Google password, and we don&apos;t use your photo or anything else from your
+        Google account. Your name and email are shared only as described above, and never sold or used for ads. Our use of information from Google follows the{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-foreground underline underline-offset-4">
+          Google API Services User Data Policy
+        </a>
+        . You can remove our access at any time in your{" "}
+        <a href="https://myaccount.google.com/connections" className="text-foreground underline underline-offset-4">
+          Google Account
+        </a>
+        . Signing in with LinkedIn works the same way.
+      </>,
     ],
     [
       "Cookies",
