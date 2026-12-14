@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: { default: "Expert Hub", template: "%
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const access: NavAccess = { import: can(user.role, "imports.csv"), team: can(user.role, "team.manage"), money: canSeeMoney(user.role), settings: can(user.role, "settings.manage"), open: openSections(user) };
+  const access: NavAccess = { import: can(user.role, "imports.csv"), team: can(user.role, "team.manage"), money: canSeeMoney(user.role), settings: can(user.role, "settings.manage"), open: openSections(user), founder: user.role === "admin" };
   const navUser = { name: user.name || user.email, email: user.email, role: ROLE_LABELS[user.role] ?? user.role };
   return (
     <div className={user.role === "viewer" ? "admin-ui min-h-screen bg-canvas [--chrome-h:5.625rem] lg:flex" : "admin-ui min-h-screen bg-canvas lg:flex"}>

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "@/components/icons";
+import type { Direction } from "@/lib/founder";
 import { cn } from "./cn";
+import { DeltaText, Sparkline } from "./sparkline";
 
 /**
  * The top of every admin page: title (28px) with a one-line description, the page's actions on the
@@ -95,13 +97,35 @@ export function Stack({ children, className }: { children: ReactNode; className?
 /**
  * A number tile: a quiet label, the figure, an optional hint. Tiles are separate cards in a grid;
  * a tile with `href` lifts on hover. `glyph` is accepted from older markup and not drawn.
+ * `trend` (14 Dec 2026): a small line of the last weeks beside the figure; `delta`: how it moved
+ * against the period before ("+3 vs last week"), green or red by which way is good.
  */
-export function Stat({ label, value, hint, href }: { label: string; value: ReactNode; hint?: ReactNode; href?: string; glyph?: string }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  href,
+  trend,
+  delta,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  href?: string;
+  glyph?: string;
+  trend?: readonly number[];
+  delta?: { label: string; dir: Direction; good?: "up" | "down" };
+}) {
   const body = (
     <>
       <div className="truncate text-[13px] font-medium text-muted-foreground">{label}</div>
-      <div className="figure mt-2 truncate text-foreground">{value}</div>
-      {hint ? <div className="mt-1.5 truncate text-[13px] text-muted-foreground">{hint}</div> : null}
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <div className="figure min-w-0 truncate text-foreground">{value}</div>
+        {trend ? <Sparkline values={trend} className="mb-0.5" /> : null}
+      </div>
+      {delta ? <DeltaText className="mt-1.5 flex" label={delta.label} dir={delta.dir} good={delta.good} /> : null}
+      {/* Up to two lines, so a hint is not cut off where tiles sit two a row (phones). */}
+      {hint ? <div className={cn("line-clamp-2 text-[13px] text-muted-foreground", delta ? "mt-0.5" : "mt-1.5")}>{hint}</div> : null}
     </>
   );
   const box = "block min-w-0 rounded-xl border border-border bg-card px-5 py-4 shadow-card";

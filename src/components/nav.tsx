@@ -24,6 +24,7 @@ import {
   FileCheck2,
   FileSignature,
   FolderKanban,
+  Gauge,
   Globe,
   GraduationCap,
   Handshake,
@@ -55,6 +56,7 @@ type NavLink = { href: string; label: string; icon: LucideIcon; also?: string[] 
 /** One line about each page, shown in the search palette. */
 const PAGE_HINTS: Record<string, string> = {
   "/admin": "Counts and trends, plus visitor sources",
+  "/admin/overview": "Growth, fill, money and what needs a founder today",
   "/admin/settings": "Email replies, team and access",
   "/admin/settings/team": "Team and access",
   "/admin/messages": "Read and reply to contact messages",
@@ -92,6 +94,8 @@ export type NavAccess = {
   settings?: boolean;
   /** Per-section access (src/lib/auth/sections.ts): a section left out or true is shown. */
   open?: Partial<Record<string, boolean>>;
+  /** The co-founder view (admins). */
+  founder?: boolean;
 };
 
 export type NavUser = { name: string; email: string; role: string };
@@ -118,7 +122,11 @@ function groupsFor(access: NavAccess): Module[] {
     {
       label: "Home",
       icon: LayoutDashboard,
-      links: [...(can(access, "dashboard") ? [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] : []), { href: "/admin/my-work", label: "My work", icon: ListChecks }],
+      links: [
+        ...(access.founder ? [{ href: "/admin/overview", label: "Co-founder view", icon: Gauge }] : []),
+        ...(can(access, "dashboard") ? [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] : []),
+        { href: "/admin/my-work", label: "My work", icon: ListChecks },
+      ],
     },
     {
       label: "Inbox",
@@ -222,14 +230,14 @@ const ROW = "flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm transiti
  * under it, indented on a thin line, and the current page is highlighted. The current module is open.
  */
 function ModuleItem({ m, on, page, open, onToggle, onNavigate }: { m: Module; on: boolean; page: string | null; open: boolean; onToggle: () => void; onNavigate?: () => void }) {
-  const icon = <m.icon weight={on ? "fill" : "regular"} className={cn("h-[18px] w-[18px] shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />;
+  const icon = <m.icon weight={on ? "fill" : "regular"} className={cn("h-4 w-4 shrink-0", on ? "text-foreground" : "text-muted-foreground/75")} aria-hidden />;
   if (m.links.length === 1) {
     return (
       <Link
         href={m.links[0].href}
         onClick={onNavigate}
         aria-current={on ? "page" : undefined}
-        className={cn(ROW, on ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground")}
+        className={cn(ROW, on ? "bg-sidebar-accent font-medium text-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-foreground")}
       >
         {icon}
         {m.label}
@@ -239,12 +247,12 @@ function ModuleItem({ m, on, page, open, onToggle, onNavigate }: { m: Module; on
   const id = `nav-${m.label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
     <>
-      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={cn(ROW, "text-left", on ? "font-medium text-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className={cn(ROW, "text-left", on ? "font-medium text-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-foreground")}>
         {icon}
         <span className="flex-1">{m.label}</span>
-        <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+        <ChevronDown className={cn("h-3 w-3 shrink-0 text-muted-foreground/60 transition-transform", !open && "-rotate-90")} aria-hidden />
       </button>
-      <ul id={id} hidden={!open} className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-sidebar-border pl-2.5">
+      <ul id={id} hidden={!open} className="mt-0.5 mb-1.5 ml-[19px] space-y-0.5 border-l border-sidebar-border pl-2.5">
         {m.links.map((l) => {
           const here = page === l.href;
           return (
@@ -253,7 +261,7 @@ function ModuleItem({ m, on, page, open, onToggle, onNavigate }: { m: Module; on
                 href={l.href}
                 onClick={onNavigate}
                 aria-current={here ? "page" : undefined}
-                className={cn("flex h-8 items-center rounded-md px-3 text-[13px] transition-colors", here ? "bg-sidebar-accent font-medium text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}
+                className={cn("flex h-8 items-center rounded-md px-3 text-[13px] transition-colors", here ? "bg-sidebar-accent font-medium text-foreground" : "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-foreground")}
               >
                 {l.label}
               </Link>
