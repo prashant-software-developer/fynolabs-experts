@@ -17,7 +17,7 @@ import { applications, experts, jobs, partners, projects } from "@/db/schema";
 import { isIsoDate, todayIST } from "@/lib/crm/dates";
 import { webUrl } from "@/lib/crm/labels";
 import { cleanLongText, cleanText } from "@/lib/normalize";
-import { publicCopyProblems } from "@/lib/public-copy";
+import { mentionsPartner, payProblem, publicCopyProblems } from "@/lib/public-copy";
 import { actorEmail, logActivity, type Actor } from "./activity";
 import { addTimeline } from "./applications";
 import { isUuid } from "./experts";
@@ -89,7 +89,7 @@ export function onboardingSetup(rules: Record<string, unknown> | null | undefine
   const middle = savedSteps ?? DEFAULT_MIDDLE_STEPS;
   const startDate = str(raw?.startDate, 10);
   return {
-    saved: Boolean(raw),
+    saved: Boolean(raw && Object.keys(raw).length),
     middle,
     steps: [FIRST_STEP, ...middle, LAST_STEP],
     startDate: startDate && isIsoDate(startDate) ? startDate : null,
@@ -156,32 +156,31 @@ export async function ensureProjectForJob(db: DB, actor: Actor, jobId: string): 
   if (job.projectId) return { id: job.projectId, created: false };
   const base = codeFromTitle(job.title);
   const taken = new Set((await db.select({ code: projects.code }).from(projects).where(sql`${projects.code} like ${base + "%"}`)).map((r) => r.code));
-  let code = base;
-  for (let i = 2; taken.has(code); i++) code = `${base}${i}`;
   const by = actorEmail(actor);
-  const [row] = await db
-    .insert(projects)
-    .values({
-      code,
-      name: projectName(job.title),
-      kind: "managed",
-      status: "active",
-      companyId: job.partnerId ?? null,
-      description: "Made when the first offer on this role was accepted.",
-      rules: { onboarding: {} },
-      createdBy: by,
-      updatedBy: by,
-    })
-    .onConflictDoNothing()
-    .returning({ id: projects.id });
-  // Someone else made it at the same moment: use theirs.
-  const id = row?.id ?? (await db.select({ id: projects.id }).from(projects).where(eq(projects.code, code)).limit(1))[0]?.id;
+  // A code taken in the meantime (another role, same initials) is skipped: never another role's project.
+  let id: string | null = null;
+  for (let i = 1, tries = 0; !id && tries < 20; i++) {
+    const code = i === 1 ? base : `${base}${i}`;
+    if (taken.has(code)) continue;
+    tries++;
+    const [row] = await db
+      .insert(projects)
+      .values({ code, name: projectName(job.title), kind: "managed", status: "active", companyId: job.partnerId ?? null, description: "Made when the first offer on this role was accepted.", createdBy: by, updatedBy: by })
+      .onConflictDoNothing()
+      .returning({ id: projects.id });
+    if (row) id = row.id;
+  }
   if (!id) return null;
   await db.update(jobs).set({ projectId: id, updatedAt: new Date() }).where(and(eq(jobs.id, job.id), sql`${jobs.projectId} is null`));
   const [linked] = await db.select({ projectId: jobs.projectId }).from(jobs).where(eq(jobs.id, job.id)).limit(1);
-  if (row) await logActivity(db, { entityType: "project", entityId: id, actor, action: "created", detail: { because: "offer_accepted", jobId: job.id, code } });
-  if (linked?.projectId === id) await logActivity(db, { entityType: "job", entityId: job.id, actor, action: "updated", detail: { fields: ["projectId"], because: "offer_accepted" } });
-  return { id: linked?.projectId ?? id, created: Boolean(row) && linked?.projectId === id };
+  if (linked?.projectId !== id) {
+    // The role got a project at the same moment (another acceptance): ours is empty, so it goes.
+    await db.delete(projects).where(eq(projects.id, id));
+    return linked?.projectId ? { id: linked.projectId, created: false } : null;
+  }
+  await logActivity(db, { entityType: "project", entityId: id, actor, action: "created", detail: { because: "offer_accepted", jobId: job.id } });
+  await logActivity(db, { entityType: "job", entityId: job.id, actor, action: "updated", detail: { fields: ["projectId"], because: "offer_accepted" } });
+  return { id, created: true };
 }
 
 /** Saves one step's date on an application (null clears it). */
@@ -225,7 +224,7 @@ const PORTAL_ACTOR: Actor = { email: "expert-portal", role: "expert" };
 export async function acceptReadyOffers(db: DB, expertId: string): Promise<string[]> {
   if (!isUuid(expertId)) return [];
   const offers = await db
-    .select({ id: applications.id, projectName: projects.name })
+    .select({ id: applications.id, projectId: projects.id, projectName: projects.name })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .innerJoin(projects, eq(projects.id, jobs.projectId))
@@ -236,7 +235,11 @@ export async function acceptReadyOffers(db: DB, expertId: string): Promise<strin
   if (docs.toSign.some((d) => !d.project && d.kind === "nda")) return [];
   const { setPipelineStage } = await import("./pipelines");
   const moved: string[] = [];
+  // Documents name their project by its name; two of their projects with one name can't be told apart, so neither moves.
+  const ids = new Map<string, Set<string>>();
+  for (const o of offers) ids.set(o.projectName, (ids.get(o.projectName) ?? new Set()).add(o.projectId));
   for (const o of offers) {
+    if ((ids.get(o.projectName)?.size ?? 0) > 1) continue;
     const toSign = docs.toSign.some((d) => d.project === o.projectName);
     const signed = docs.signed.some((d) => d.project === o.projectName);
     if (toSign || !signed) continue;
@@ -276,6 +279,8 @@ export async function saveOnboardingSetup(db: DB, actor: Actor, projectId: strin
       { field: "lead", label: "Project lead", text: value.lead },
       { field: "welcome", label: "What to expect", text: value.welcome },
       { field: "steps", label: "The steps", text: stepsToText(value.steps) },
+      { field: "channelUrl", label: "The channel link", text: value.channelUrl },
+      { field: "guidelinesUrl", label: "The guidelines link", text: value.guidelinesUrl },
     ],
     p.partner,
   );
@@ -314,6 +319,7 @@ export async function markOnboardingStep(
   projectId: string,
   input: { applicationIds: string[]; step: string; done: boolean; date?: string | null },
 ): Promise<{ ok: true; n: number } | { ok: false; reason: string }> {
+  if (!isUuid(projectId)) return { ok: false, reason: "That project no longer exists." };
   const [p] = await db.select({ rules: projects.rules }).from(projects).where(eq(projects.id, projectId)).limit(1);
   if (!p) return { ok: false, reason: "That project no longer exists." };
   const step = onboardingSetup(p.rules).steps.find((s) => s.key === input.step);
@@ -329,15 +335,30 @@ export async function markOnboardingStep(
     .where(and(inArray(applications.id, ids), eq(jobs.projectId, projectId), inArray(applications.stage, ["signed", "active"])));
   if (!rows.length) return { ok: false, reason: "None of them have accepted an offer on this project." };
   if (step.key === LAST_STEP.key && !input.done) return { ok: false, reason: "To undo Working on the project, move the person back a stage in their pipeline." };
+  if (step.key === FIRST_STEP.key && !input.done) return { ok: false, reason: "Documents signed follows the stage: to undo it, move the person back a stage in their pipeline." };
   const { setPipelineStage } = await import("./pipelines");
   const by = actorEmail(actor);
+  let n = 0;
+  let refused: string | null = null;
   for (const r of rows) {
+    if (step.key === LAST_STEP.key && r.stage !== "active") {
+      // The stage first: if Active is refused, the step stays not done.
+      const moved = await setPipelineStage(db, actor, r.id, { stage: "active", startedOn: date, detail: "Onboarding finished." });
+      if (!moved.ok) {
+        refused = moved.reason;
+        continue;
+      }
+      await setStepDate(db, r.id, step.key, date);
+      n++;
+      continue;
+    }
     await setStepDate(db, r.id, step.key, input.done ? date : null);
-    if (step.key === LAST_STEP.key && r.stage !== "active") await setPipelineStage(db, actor, r.id, { stage: "active", startedOn: date, detail: "Onboarding finished." });
-    else await addTimeline(db, { expertId: r.expertId, applicationId: r.id, kind: "note", summary: `${r.jobTitle}: onboarding · ${step.label} ${input.done ? "done" : "not done"}`, by });
+    n++;
+    await addTimeline(db, { expertId: r.expertId, applicationId: r.id, kind: "note", summary: `${r.jobTitle}: onboarding · ${step.label} ${input.done ? "done" : "not done"}`, by });
   }
-  await logActivity(db, { entityType: "project", entityId: projectId, actor, action: "onboarding_step", detail: { step: step.key, done: input.done, n: rows.length } });
-  return { ok: true, n: rows.length };
+  if (!n) return { ok: false, reason: refused ?? "Nothing changed." };
+  await logActivity(db, { entityType: "project", entityId: projectId, actor, action: "onboarding_step", detail: { step: step.key, done: input.done, n } });
+  return { ok: true, n };
 }
 
 // ---------------------------------------------------------------- the expert's side
@@ -346,21 +367,24 @@ export async function markOnboardingStep(
 export async function ownOnboarding(db: DB, expertId: string, applicationId: string) {
   if (!isUuid(expertId) || !isUuid(applicationId)) return null;
   const [r] = await db
-    .select({ stage: applications.stage, stageChangedAt: applications.stageChangedAt, screening: applications.screening, rules: projects.rules, discord: projects.discord })
+    .select({ stage: applications.stage, stageChangedAt: applications.stageChangedAt, screening: applications.screening, rules: projects.rules, discord: projects.discord, partner: partners.name })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .innerJoin(projects, eq(projects.id, jobs.projectId))
+    .leftJoin(partners, eq(partners.id, projects.companyId))
     .where(and(eq(applications.id, applicationId), eq(applications.expertId, expertId)))
     .limit(1);
   if (!r || !ACCEPTED_STAGES.includes(r.stage)) return null;
   const setup = onboardingSetup(r.rules);
+  // What experts read is checked again here: the raw rules on the Details tab can change it unchecked.
+  const safe = (t: string | null) => (t && !payProblem(t) && !mentionsPartner(t, r.partner) ? t : null);
   const channel = setup.channelUrl ?? (r.discord && /^https?:\/\//i.test(r.discord) ? r.discord : null);
   return {
     startDate: setup.startDate,
-    lead: setup.lead,
-    channelUrl: channel,
-    guidelinesUrl: setup.guidelinesUrl,
-    welcome: setup.welcome,
+    lead: safe(setup.lead),
+    channelUrl: safe(channel),
+    guidelinesUrl: safe(setup.guidelinesUrl),
+    welcome: safe(setup.welcome),
     progress: onboardingProgress(setup.steps, r.screening, r.stage, r.stageChangedAt),
   };
 }

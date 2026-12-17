@@ -112,6 +112,7 @@ describe("a role with no project", () => {
     expect(job.projectId).toBeTruthy();
     const [p] = await db.select().from(projects).where(eq(projects.id, job.projectId!));
     expect(p).toMatchObject({ code: "AIDTE2", name: "AI Data Task Evaluator", status: "active", kind: "managed", companyId: partnerId });
+    expect(onboardingSetup(p.rules).saved).toBe(false); // the team sees "Not set yet"
     const [a] = await db.select({ screening: applications.screening }).from(applications).where(eq(applications.id, apps[0]));
     expect((a.screening as { onboarding?: Record<string, string> }).onboarding?.docs_signed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // The second acceptance reuses it.
@@ -126,6 +127,7 @@ describe("a role with no project", () => {
     expect(await saveOnboardingSetup(db, TEAM, id, { welcome: "You'll work on Acme Data's queue." })).toMatchObject({ ok: false, reason: expect.stringMatching(/names the partner/) });
     expect(await saveOnboardingSetup(db, TEAM, id, { welcome: "Paid $20 per hour." })).toMatchObject({ ok: false });
     expect(await saveOnboardingSetup(db, TEAM, id, { channelUrl: "javascript:alert(1)" })).toMatchObject({ ok: false });
+    expect(await saveOnboardingSetup(db, TEAM, id, { guidelinesUrl: "https://example.org/acme-data-guide" })).toMatchObject({ ok: false });
     expect(
       await saveOnboardingSetup(db, TEAM, id, {
         startDate: "2027-01-05",
@@ -142,6 +144,11 @@ describe("a role with no project", () => {
     expect(mine!.progress.steps.map((s) => s.label)).toEqual(["Documents signed", "Welcome email", "Platform invite", "Assessment", "Working on the project"]);
     expect(mine!.progress.next?.label).toBe("Welcome email");
     expect(JSON.stringify(mine)).not.toContain("Acme");
+    // The raw rules on the Details tab bypass the checks; the expert still never reads the partner's name.
+    const [row] = await db.select({ rules: projects.rules }).from(projects).where(eq(projects.id, id));
+    await db.update(projects).set({ rules: { ...row.rules, onboarding: { ...(row.rules.onboarding as object), welcome: "Acme Data runs the queue." } } }).where(eq(projects.id, id));
+    expect((await ownOnboarding(db, kiran.id, apps[0]))?.welcome).toBeNull();
+    await db.update(projects).set({ rules: row.rules }).where(eq(projects.id, id));
     // Someone else's application is not theirs to see.
     expect(await ownOnboarding(db, kiran.id, apps[1])).toBeNull();
   });
@@ -150,6 +157,8 @@ describe("a role with no project", () => {
     const [job] = await db.select({ projectId: jobs.projectId }).from(jobs).where(eq(jobs.id, jobId));
     const id = job.projectId!;
     expect(await markOnboardingStep(db, TEAM, id, { applicationIds: apps, step: "nope", done: true })).toMatchObject({ ok: false });
+    expect(await markOnboardingStep(db, TEAM, "not-an-id", { applicationIds: apps, step: "welcome_email", done: true })).toMatchObject({ ok: false, reason: expect.stringMatching(/no longer exists/) });
+    expect(await markOnboardingStep(db, TEAM, id, { applicationIds: apps, step: "docs_signed", done: false })).toMatchObject({ ok: false, reason: expect.stringMatching(/stage/) });
     expect(await markOnboardingStep(db, TEAM, id, { applicationIds: apps, step: "welcome_email", done: true, date: "2026-12-18" })).toEqual({ ok: true, n: 2 });
     const people = await onboardingPeople(db, id, onboardingSetup((await db.select().from(projects).where(eq(projects.id, id)))[0].rules).steps);
     expect(people.every((x) => x.progress.steps[1].doneOn === "2026-12-18")).toBe(true);
@@ -194,3 +203,25 @@ describe("accepting in the portal", () => {
     expect(mine?.progress.next?.key).toBe("welcome");
   });
 });
+
+describe("two roles with the same initials", () => {
+  it("each get their own project with its own code, never each other's", async () => {
+    const made = await db
+      .insert(jobs)
+      .values([
+        { slug: "data-scientist-a", title: "Data Scientist", status: "open" },
+        { slug: "design-systems-b", title: "Design Systems", status: "open" },
+      ])
+      .returning({ id: jobs.id });
+    const [ex] = await db.insert(experts).values({ fullName: "Noor Ali", email: "noor.ali@example.org" }).returning({ id: experts.id });
+    const apps = await db.insert(applications).values(made.map((j) => ({ jobId: j.id, expertId: ex.id, answers: {}, stage: "selected" }))).returning({ id: applications.id });
+    await Promise.all(apps.map((a) => setPipelineStage(db, TEAM, a.id, { stage: "signed" })));
+    const [a] = await db.select({ projectId: jobs.projectId }).from(jobs).where(eq(jobs.slug, "data-scientist-a"));
+    const [b] = await db.select({ projectId: jobs.projectId }).from(jobs).where(eq(jobs.slug, "design-systems-b"));
+    expect(a.projectId).toBeTruthy();
+    expect(b.projectId).toBeTruthy();
+    expect(a.projectId).not.toBe(b.projectId);
+    expect(await db.$count(projects, eq(projects.name, "Data Scientist"))).toBe(1);
+  });
+});
+

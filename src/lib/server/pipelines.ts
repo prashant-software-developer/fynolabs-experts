@@ -128,8 +128,13 @@ export async function setPipelineStage(
     await ensureFeeForPipeline(db, actor, id);
     // Accepted (Signed) or started (Active): the role gets its project and the onboarding step is dated.
     if (plan.patch.stage === "signed" || plan.patch.stage === "active") {
-      const { afterAccepted } = await import("./onboarding");
-      await afterAccepted(db, actor, id);
+      // The stage has moved already: a problem here is logged, never shown as a failed move.
+      try {
+        const { afterAccepted } = await import("./onboarding");
+        await afterAccepted(db, actor, id);
+      } catch (e) {
+        console.error("onboarding after acceptance failed", e);
+      }
     }
   }
   return { ok: true, changed: true, summary: plan.summary };

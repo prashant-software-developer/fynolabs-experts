@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -290,9 +291,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
           <Section flush title="Accepted" description="Everyone who accepted an offer on this project's roles (Signed) or started (Active). Accepting in the portal moves them here by itself.">
             {onboarders.length ? (
-              <form action={markOnboardingForm}>
-                <input type="hidden" name="projectId" value={p.id} />
-                <input type="hidden" name="returnTo" value={tabHref("onboarding")} />
+              <OnboardingForm manage={manage} projectId={p.id} returnTo={tabHref("onboarding")}>
                 {manage ? (
                   <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
                     <Select name="step" options={setup.steps.map((st) => ({ value: st.key, label: st.label }))} placeholder="Pick a step" aria-label="Step" className="h-8 w-auto text-small" />
@@ -349,7 +348,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                     ))}
                   </TBody>
                 </Table>
-              </form>
+              </OnboardingForm>
             ) : (
               <EmptyState size="section" title="No one has accepted yet." description="When an expert signs the last document of an offer, or the team moves them to Signed, they show here." />
             )}
@@ -847,6 +846,18 @@ function TracksTable({ tracks }: { tracks: { id: string; name: string; targetCou
         ))}
       </TBody>
     </Table>
+  );
+}
+
+/** The accepted people's table, inside the bulk-tick form only for those who can change it. */
+function OnboardingForm({ manage, projectId, returnTo, children }: { manage: boolean; projectId: string; returnTo: string; children: ReactNode }) {
+  if (!manage) return <div>{children}</div>;
+  return (
+    <form action={markOnboardingForm}>
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="returnTo" value={returnTo} />
+      {children}
+    </form>
   );
 }
 
