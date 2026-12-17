@@ -25,7 +25,8 @@ export function PortalShell({
 }) {
   return (
     <div className="min-h-screen bg-background lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-[96px] shrink-0 flex-col items-center border-r border-border bg-background pt-6 pb-4 lg:flex">
+      {/* z-30: sticky makes its own layer, so without it the Alerts and account menus opened under the page's cards (17 Dec 2026). */}
+      <aside className="sticky top-0 z-30 hidden h-screen w-[96px] shrink-0 flex-col items-center border-r border-border bg-background pt-6 pb-4 lg:flex">
         <Link href="/me" aria-label="Home" className="rounded-lg p-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/fynolabs-mark.svg" alt="FynoLabs" width={30} height={30} className="h-[30px] w-[30px]" />
