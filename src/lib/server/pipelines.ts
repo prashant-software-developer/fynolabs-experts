@@ -126,6 +126,11 @@ export async function setPipelineStage(
   if (stageMoved) {
     const { ensureFeeForPipeline } = await import("./fees");
     await ensureFeeForPipeline(db, actor, id);
+    // Accepted (Signed) or started (Active): the role gets its project and the onboarding step is dated.
+    if (plan.patch.stage === "signed" || plan.patch.stage === "active") {
+      const { afterAccepted } = await import("./onboarding");
+      await afterAccepted(db, actor, id);
+    }
   }
   return { ok: true, changed: true, summary: plan.summary };
 }

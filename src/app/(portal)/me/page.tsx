@@ -128,11 +128,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [h, allApps, saved, open, docs] = await Promise.all([homeData(db, ctx.expertId), ownApplications(db, ctx.expertId), savedSlugs(db, ctx.expertId), listPublicJobs(db), ownDocuments(db, ctx.expertId)]);
   // Home's tabs (1 Dec 2026, Prashant): Offers first (accept one by signing its documents, then it moves
   // to Projects), Projects, Applications (with invitations and past ones), Saved roles.
-  // Offers stay under Offers until the work starts (then Projects). An offer is accepted once the team
-  // marks it Signed, or once the NDA and its project's documents are all signed.
+  // Offers stay under Offers until accepted (17 Dec 2026): signing the NDA and the project's documents
+  // moves the role to Signed and so to Projects, with its onboarding steps. "accepted" covers the moment in between.
   const ndaToSign = docs.toSign.filter((d) => !d.project && d.kind === "nda").length;
   const toSignFor = (projectName: string | null) => (projectName ? docs.toSign.filter((d) => d.project === projectName).length : 0);
-  const accepted = (a: (typeof allApps)[number]) => a.stage === "signed" || (!ndaToSign && Boolean(a.projectName) && toSignFor(a.projectName) === 0 && docs.signed.some((d) => d.project === a.projectName));
+  const accepted = (a: (typeof allApps)[number]) => (!ndaToSign && Boolean(a.projectName) && toSignFor(a.projectName) === 0 && docs.signed.some((d) => d.project === a.projectName));
   const offers = allApps.filter((a) => bucketOf(a) === "offer");
   const started = allApps.filter((a) => bucketOf(a) === "project");
   const applied = allApps.filter((a) => bucketOf(a) === "applied");
@@ -237,7 +237,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </ul>
           </PortalCard>
         ) : (
-          <PortalEmpty title="No offers right now" description="When you're selected for a role, the offer shows here. Accept it by signing its documents; it moves to Projects when the work starts." />
+          <PortalEmpty title="No offers right now" description="When you're selected for a role, the offer shows here. Accept it by signing its documents; it then moves to Projects with its onboarding steps." />
         )
       ) : null}
 
@@ -249,7 +249,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 {h.current.map((p) => (
                   <ProjectRow key={p.id} p={p} />
                 ))}
-                {/* Roles where the work has started (stage Active) that have no placement record. */}
+                {/* Accepted offers (Signed: onboarding) and started roles (Active) that have no placement record. */}
                 {started.map((a) => (
                   <li key={a.id}>
                     <Link href={`/me/offers/${a.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-canvas">
@@ -258,9 +258,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[16px] text-foreground underline-offset-4 group-hover:underline sm:block sm:truncate">{a.title}</span>
-                        <span className="mt-0.5 block text-sm text-muted-foreground">{`Started ${fmtDate(a.stageChangedAt)}`}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{a.stage === "signed" ? `Accepted ${fmtDate(a.stageChangedAt)} · onboarding steps inside` : `Started ${fmtDate(a.stageChangedAt)}`}</span>
                       </span>
-                      <Badge tone="success">Active</Badge>
+                      <Badge tone={a.stage === "signed" ? "info" : "success"}>{a.stage === "signed" ? "Onboarding" : "Active"}</Badge>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                   </li>

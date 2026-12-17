@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, ChevronRight, FileSignature, FileText, Info } from "@/components/icons";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, FileSignature, FileText, Info } from "@/components/icons";
 import { getDb } from "@/db/client";
 import { portalContext } from "@/lib/auth/expert";
 import { fmtDate } from "@/lib/format";
 import { isUuid } from "@/lib/server/experts";
+import { ownOnboarding } from "@/lib/server/onboarding";
 import { ownOffer } from "@/lib/server/portal";
 import { istDay, ownDocuments } from "@/lib/server/portal-documents";
 import { PortalCard, PortalEmpty } from "@/components/portal/page";
@@ -40,6 +42,23 @@ function Check1({ done, title, line, href, cta }: { done: boolean; title: string
   );
 }
 
+function ProjectFact({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="break-words text-[15px] text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+function ExtLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+      {children} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+    </a>
+  );
+}
+
 /**
  * One offer, or a project once it's accepted (1 Dec 2026, Prashant: offers first; accepting moves it to
  * Projects; the role's own documents are signed here). The checklist: the NDA, then the project's
@@ -70,13 +89,18 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
   const projectSigned = docs.signed.filter(mine);
   const projectDeclined = docs.declined.filter(mine);
   const allSigned = !ndaToSign && projectToSign.length === 0 && projectSigned.length > 0;
-  // A project once the work has started (Active); until then an offer, accepted once it's all signed.
+  // A project once accepted (Signed: onboarding) or started (Active); until then an offer. Signing the last
+  // document moves it to Signed by itself, so "accepted" here only covers the moment in between.
   const isProject = offer.bucket === "project";
-  const accepted = !isProject && (offer.stage === "signed" || allSigned);
+  const started = offer.stage === "active";
+  const accepted = !isProject && allSigned;
+  const onboarding = isProject ? await ownOnboarding(db, ctx.expertId, offer.id) : null;
   const back = isProject ? { href: "/me?tab=projects", label: "Projects" } : { href: "/me?tab=offers", label: "Offers" };
 
-  const next = isProject
+  const next = started
     ? "You're working on this project. Your project lead shares tasks, guidelines and deadlines by email and in the project's channel."
+    : isProject
+      ? "You've accepted. We confirm each onboarding step by email as it's done; the next one is marked above."
     : accepted
       ? "You've accepted. Our team confirms your start date and the next steps (assessment and bootcamp, where the project has them) by email."
     : projectDeclined.length
@@ -95,17 +119,35 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
         <h1 className="text-3xl font-light tracking-tight text-foreground">{offer.title}</h1>
         {/* Under the title on phones, so it reads from the left like the rest (it sat half-right on its own line). */}
         <div className="sm:text-right">
-          <p className="text-[15px] text-foreground">{isProject ? "Active project" : accepted ? "Offer accepted" : "Offer"}</p>
+          <p className="text-[15px] text-foreground">{started ? "Active project" : isProject ? "Onboarding" : accepted ? "Offer accepted" : "Offer"}</p>
           <p className="text-sm text-muted-foreground">
-            {isProject ? "Started" : "Received"} {ago(offer.stageChangedAt)}
+            {started ? "Started" : isProject ? "Accepted" : "Received"} {ago(offer.stageChangedAt)}
           </p>
         </div>
       </header>
 
       <section className="space-y-3" aria-label="Checklist">
+        {isProject && onboarding ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-light text-foreground">Onboarding</h2>
+            <p className="text-sm text-muted-foreground">
+              {onboarding.progress.done} of {onboarding.progress.total} done
+            </p>
+          </div>
+        ) : null}
         <ol className="space-y-3">
+          {isProject && onboarding
+            ? onboarding.progress.steps.map((st) => (
+                <Check1
+                  key={st.key}
+                  done={Boolean(st.doneOn)}
+                  title={st.label}
+                  line={st.doneOn ? `Done ${fmtDate(st.doneOn)}` : onboarding.progress.next?.key === st.key ? `Next${st.hint ? `: ${st.hint}` : ""}` : (st.hint ?? undefined)}
+                />
+              ))
+            : null}
           {/* Only when there is an NDA to sign or one signed: with none at all it used to say "NDA signed". */}
-          {ndaToSign || ndaSigned ? (
+          {!(isProject && onboarding) && (ndaToSign || ndaSigned) ? (
             <Check1
               done={!ndaToSign}
               title={ndaToSign ? `Sign the ${ndaToSign.title}` : "NDA signed"}
@@ -114,7 +156,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
               cta={ndaToSign?.replaces ? "Sign new version" : "Review and sign"}
             />
           ) : null}
-          {projectSigned.map((d) => (
+          {(isProject && onboarding ? [] : projectSigned).map((d) => (
             <Check1 key={d.ref} done title={`${d.title} signed`} line={d.signedAt ? `Signed ${istDay(d.signedAt)}` : undefined} />
           ))}
           {projectToSign.map((d) => (
@@ -128,14 +170,29 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
             />
           ))}
           {!projectSigned.length && !projectToSign.length && !isProject && !accepted ? <Check1 done={false} title="Project documents" line="On the way: we'll email you when they're ready." /> : null}
-          {accepted ? <Check1 done title="Offer accepted" line="We confirm your start date by email. It moves to Projects when the work starts." /> : null}
-          {isProject ? <Check1 done title="Working on the project" line={`Since ${istDay(offer.stageChangedAt)}`} /> : null}
+          {accepted ? <Check1 done title="Offer accepted" line="Your project and its onboarding steps open in a moment." /> : null}
+          {isProject && !onboarding ? <Check1 done title={started ? "Working on the project" : "Offer accepted"} line={`Since ${istDay(offer.stageChangedAt)}`} /> : null}
         </ol>
         <p className="flex items-start gap-2 pt-1 text-sm text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           {next}
         </p>
       </section>
+
+      {onboarding && (onboarding.startDate || onboarding.lead || onboarding.channelUrl || onboarding.guidelinesUrl || onboarding.welcome) ? (
+        <section className="space-y-4 border-t border-border pt-8" aria-labelledby="project">
+          <h2 id="project" className="text-xl font-light text-foreground">
+            Your project
+          </h2>
+          {onboarding.welcome ? <p className="whitespace-pre-line text-[15px] leading-relaxed text-foreground/80">{onboarding.welcome}</p> : null}
+          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+            {onboarding.startDate ? <ProjectFact label="Start date" value={fmtDate(onboarding.startDate)} /> : null}
+            {onboarding.lead ? <ProjectFact label="Project lead" value={onboarding.lead} /> : null}
+            {onboarding.channelUrl ? <ProjectFact label="Project channel" value={<ExtLink href={onboarding.channelUrl}>Join the channel</ExtLink>} /> : null}
+            {onboarding.guidelinesUrl ? <ProjectFact label="Guidelines" value={<ExtLink href={onboarding.guidelinesUrl}>Read the guidelines</ExtLink>} /> : null}
+          </dl>
+        </section>
+      ) : null}
 
       {offer.summary || offer.roleHref ? (
         <section className="space-y-3 border-t border-border pt-8" aria-labelledby="role">

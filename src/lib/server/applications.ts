@@ -339,6 +339,10 @@ export async function setApplicationStatus(db: DB, actor: Actor, jobId: string, 
       const a = after.find((x) => x.id === r.id);
       const from = PIPELINE_STAGE_LABELS[stageForStatus(r.status as ApplicationStatus)];
       if (a) await addTimeline(db, { expertId: a.expertId, applicationId: a.id, kind: "stage", summary: `Stage: ${from} -> ${PIPELINE_STAGE_LABELS[a.stage as keyof typeof PIPELINE_STAGE_LABELS] ?? a.stage}`, by });
+      if (a && (a.stage === "signed" || a.stage === "active")) {
+        const { afterAccepted } = await import("./onboarding");
+        await afterAccepted(db, actor, a.id);
+      }
     }
   }
   return { ok: true as const, changed: moving.length, unchanged: rows.length - moving.length };

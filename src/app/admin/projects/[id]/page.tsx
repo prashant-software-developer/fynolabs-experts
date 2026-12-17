@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/money";
 import { companyChoices } from "@/lib/server/companies";
 import { platformChoices } from "@/lib/server/platforms";
 import { activeTeam, documentFieldsText, funnelFor, getProject, linkableJobs, projectParts, projectPeople } from "@/lib/server/projects";
+import { onboardingPeople, onboardingSetup, stepsToText } from "@/lib/server/onboarding";
 import { PROJECT_DOCUMENT_STATE_LABELS, projectDocumentTracker, templateChoices, type ProjectDocumentState } from "@/lib/server/portal-documents";
 import { DayBars } from "@/components/crm/charts";
 import { Facts, StatusChip } from "@/components/crm/chips";
@@ -24,18 +25,18 @@ import { Checkbox, Field, FieldRow, Input, Select, Textarea } from "@/components
 import { FactName, FactsBar, PageHeader, Section, Stack, Stat, StatGrid } from "@/components/ui/layout";
 import { Person } from "@/components/ui/avatar";
 import { OrgLogo } from "@/components/crm/org-logo";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
+import { showFrom, Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { TimelineTab } from "./timeline";
-import { linkRolesForm, removeProject, saveDocumentsForm, saveFeesForm, saveProjectForm, saveTeamForm, saveTracksForm } from "../actions";
+import { linkRolesForm, markOnboardingForm, removeProject, saveOnboardingForm, saveDocumentsForm, saveFeesForm, saveProjectForm, saveTeamForm, saveTracksForm } from "../actions";
 
 export const metadata = { title: "Project" };
 
-const TABS = ["pipeline", "timeline", "people", "roles", "team", "tracks", "documents", "fees", "reports", "details"] as const;
+const TABS = ["pipeline", "timeline", "people", "onboarding", "roles", "team", "tracks", "documents", "fees", "reports", "details"] as const;
 type Tab = (typeof TABS)[number];
 const DOC_STATE_TONE: Record<ProjectDocumentState, Tone> = { not_opened: "muted", issued: "warning", opened: "warning", signed: "success", earlier: "info", declined: "danger" };
 
-const TAB_LABELS: Record<Tab, string> = { pipeline: "Pipeline", timeline: "Timeline", people: "People", roles: "Roles", team: "Team", tracks: "Tracks", documents: "Documents", fees: "Fee rules", reports: "Partner reports", details: "Details" };
+const TAB_LABELS: Record<Tab, string> = { pipeline: "Pipeline", timeline: "Timeline", people: "People", onboarding: "Onboarding", roles: "Roles", team: "Team", tracks: "Tracks", documents: "Documents", fees: "Fee rules", reports: "Partner reports", details: "Details" };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -59,6 +60,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const manage = can(user.role, "projects.manage");
   const today = todayIST();
   const parts = await projectParts(db, p.id, user.role);
+  const setup = onboardingSetup(p.rules);
   const [funnel, people, team, linkable, companies, platforms, docTracker, docTemplates] = await Promise.all([
     funnelFor(db, p, parts.tracks),
     tab === "people" ? projectPeople(db, p.id, user.role, one(sp.stage)) : Promise.resolve([]),
@@ -69,12 +71,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     tab === "documents" ? projectDocumentTracker(db, p.id) : Promise.resolve([]),
     manage && tab === "documents" && editing === "documents" ? templateChoices(db) : Promise.resolve([]),
   ]);
+  const onboarders = tab === "onboarding" ? await onboardingPeople(db, p.id, setup.steps) : [];
   const self = `/admin/projects/${p.id}`;
   const tabHref = (t: Tab, extra: Record<string, string | null> = {}) => hrefWith(self, {}, { tab: t === "pipeline" ? null : t, ...extra });
   const here = hrefWith(self, sp, { ok: null, error: null, edit: null });
   const owner = p.ownerMemberName ?? p.ownerMemberEmail?.split("@")[0] ?? null;
   const visibleTabs = TABS.filter((t) => t !== "fees" || money);
-  const counts: Partial<Record<Tab, number>> = { people: funnel.people, roles: parts.roles.length, team: parts.members.length, tracks: parts.tracks.length, documents: parts.documents.length, fees: parts.feeRules.length, reports: parts.reports.length };
+  const counts: Partial<Record<Tab, number>> = { people: funnel.people, onboarding: (funnel.stages.signed ?? 0) + (funnel.stages.active ?? 0), roles: parts.roles.length, team: parts.members.length, tracks: parts.tracks.length, documents: parts.documents.length, fees: parts.feeRules.length, reports: parts.reports.length };
   const trackName = (tid: string | null) => parts.tracks.find((t) => t.id === tid)?.name ?? "Whole project";
   const maxStage = Math.max(1, ...PIPELINE_STAGES.filter((s) => s !== "rejected").map((s) => funnel.stages[s] ?? 0));
 
@@ -217,6 +220,142 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </Section>
       ) : null}
 
+      {tab === "onboarding" ? (
+        <Stack>
+          {manage && editing === "onboarding" ? (
+            <form action={saveOnboardingForm}>
+              <input type="hidden" name="projectId" value={p.id} />
+              <input type="hidden" name="returnTo" value={tabHref("onboarding")} />
+              <Section title="Onboarding set-up" description="Experts who accepted an offer on this project's roles see this on their project page. No partner names, pay or internal notes.">
+                <div className="space-y-4">
+                  <FieldRow>
+                    <Field label="Start date" htmlFor="ob-start">
+                      <Input id="ob-start" name="startDate" type="date" defaultValue={setup.startDate ?? ""} />
+                    </Field>
+                    <Field label="Project lead" htmlFor="ob-lead" hint="Name, and an email if you want them to write to the lead.">
+                      <Input id="ob-lead" name="lead" defaultValue={setup.lead ?? ""} />
+                    </Field>
+                  </FieldRow>
+                  <FieldRow>
+                    <Field label="Project channel" htmlFor="ob-channel" hint="Discord or Slack invite link. Empty uses the Discord link under Details when it is a web address.">
+                      <Input id="ob-channel" name="channelUrl" defaultValue={setup.channelUrl ?? ""} />
+                    </Field>
+                    <Field label="Guidelines" htmlFor="ob-guide" hint="A link to the project's guidelines.">
+                      <Input id="ob-guide" name="guidelinesUrl" defaultValue={setup.guidelinesUrl ?? ""} />
+                    </Field>
+                  </FieldRow>
+                  <Field label="What to expect" htmlFor="ob-welcome" hint="A few lines for the expert: first week, hours, how tasks arrive.">
+                    <Textarea id="ob-welcome" name="welcome" rows={4} defaultValue={setup.welcome ?? ""} />
+                  </Field>
+                  <Field label="Steps" htmlFor="ob-steps" hint={`One per line, "Step | short hint". "${setup.steps[0].label}" comes first and "${setup.steps[setup.steps.length - 1].label}" last on their own.`}>
+                    <Textarea id="ob-steps" name="steps" rows={6} defaultValue={stepsToText(setup.middle)} className="font-mono text-xs" />
+                  </Field>
+                  <div className="flex flex-wrap gap-2">
+                    <SubmitButton pendingText="Saving…">Save onboarding</SubmitButton>
+                    <ButtonLink href={tabHref("onboarding")} variant="ghost">
+                      Cancel
+                    </ButtonLink>
+                  </div>
+                </div>
+              </Section>
+            </form>
+          ) : (
+            <Section
+              title="Onboarding set-up"
+              description={setup.saved ? "What experts see on their project page once they accept." : "Not set yet: experts see the default steps. Add the start date, lead and links."}
+              actions={manage ? <ButtonLink href={tabHref("onboarding", { edit: "onboarding" })} size="sm">Edit</ButtonLink> : undefined}
+            >
+              <Facts
+                items={[
+                  { label: "Start date", value: setup.startDate ? shortDay(setup.startDate, today) : null },
+                  { label: "Project lead", value: setup.lead },
+                  { label: "Channel", value: setup.channelUrl ? <span className="break-all">{setup.channelUrl}</span> : p.discord },
+                  { label: "Guidelines", value: setup.guidelinesUrl ? <span className="break-all">{setup.guidelinesUrl}</span> : null },
+                ]}
+              />
+              {setup.welcome ? <p className="mt-4 whitespace-pre-line text-sm text-foreground/80">{setup.welcome}</p> : null}
+              <ol className="mt-5 space-y-1.5 text-sm">
+                {setup.steps.map((st, i) => (
+                  <li key={st.key} className="flex gap-3">
+                    <span className="tabular w-5 shrink-0 text-muted-foreground">{i + 1}.</span>
+                    <span className="min-w-0">
+                      <span className="text-foreground">{st.label}</span>
+                      {st.hint ? <span className="text-muted-foreground"> · {st.hint}</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
+
+          <Section flush title="Accepted" description="Everyone who accepted an offer on this project's roles (Signed) or started (Active). Accepting in the portal moves them here by itself.">
+            {onboarders.length ? (
+              <form action={markOnboardingForm}>
+                <input type="hidden" name="projectId" value={p.id} />
+                <input type="hidden" name="returnTo" value={tabHref("onboarding")} />
+                {manage ? (
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+                    <Select name="step" options={setup.steps.map((st) => ({ value: st.key, label: st.label }))} placeholder="Pick a step" aria-label="Step" className="h-8 w-auto text-small" />
+                    <Input name="date" type="date" defaultValue={today} aria-label="Date" className="h-8 w-auto text-small" />
+                    <SubmitButton name="done" value="yes" size="sm" pendingText="Saving…">
+                      Mark done for ticked
+                    </SubmitButton>
+                    <SubmitButton name="done" value="no" size="sm" variant="ghost" pendingText="Saving…">
+                      Not done
+                    </SubmitButton>
+                  </div>
+                ) : null}
+                <Table>
+                  <THead>
+                    {manage ? <Th className="w-10"><span className="sr-only">Pick</span></Th> : null}
+                    <Th>Person</Th>
+                    <Th className={showFrom.lg}>Role</Th>
+                    <Th>Progress</Th>
+                    <Th className={showFrom.md}>Next step</Th>
+                  </THead>
+                  <TBody>
+                    {onboarders.map((x) => (
+                      <Tr key={x.applicationId}>
+                        {manage ? (
+                          <Td>
+                            <input type="checkbox" name="app" value={x.applicationId} aria-label={`Pick ${x.name}`} className="h-4 w-4 rounded-sm border-input" />
+                          </Td>
+                        ) : null}
+                        <Td>
+                          <Link href={`/admin/experts/${x.expertId}`} className="font-medium text-foreground hover:text-primary">
+                            {x.name}
+                          </Link>
+                          <span className="block text-[13px] text-muted-foreground">
+                            {x.stage === "active" ? "Active" : "Accepted"} {fmtDate(x.stageChangedAt)}
+                          </span>
+                        </Td>
+                        <Td className={cn(showFrom.lg, "max-w-[16rem]")}>
+                          <span className="line-clamp-2" title={x.jobTitle}>
+                            {x.jobTitle}
+                          </span>
+                        </Td>
+                        <Td>
+                          <span className="flex items-center gap-1" aria-label={`${x.progress.done} of ${x.progress.total} steps done`}>
+                            {x.progress.steps.map((st) => (
+                              <span key={st.key} title={`${st.label}${st.doneOn ? ` · ${fmtDate(st.doneOn)}` : ""}`} className={cn("h-2 w-4 rounded-full", st.doneOn ? "bg-primary" : "bg-foreground/10")} />
+                            ))}
+                            <span className="tabular ml-2 text-[13px] text-muted-foreground">
+                              {x.progress.done}/{x.progress.total}
+                            </span>
+                          </span>
+                        </Td>
+                        <Td className={showFrom.md}>{x.progress.next ? x.progress.next.label : <Badge tone="success">Done</Badge>}</Td>
+                      </Tr>
+                    ))}
+                  </TBody>
+                </Table>
+              </form>
+            ) : (
+              <EmptyState size="section" title="No one has accepted yet." description="When an expert signs the last document of an offer, or the team moves them to Signed, they show here." />
+            )}
+          </Section>
+        </Stack>
+      ) : null}
       {tab === "roles" ? (
         <Stack>
           {manage && editing === "roles" ? (

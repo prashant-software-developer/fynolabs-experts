@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { bounce } from "@/lib/auth/guard";
 import { authorizeIn } from "@/lib/auth/section-guard";
 import { flash, returnPath, str } from "@/lib/crm/flash";
+import { markOnboardingStep, saveOnboardingSetup } from "@/lib/server/onboarding";
 import { createProject, deleteProject, getProject, linkJobs, saveDocuments, saveFeeRules, saveMembers, saveTracks, updateProject, type ProjectInput } from "@/lib/server/projects";
 
 const BACK = "/admin/projects";
@@ -135,5 +136,31 @@ export async function removeProject(fd: FormData) {
     const r = await deleteProject(db, id, user);
     if (!r.ok) flash(returnPath(fd, `${BACK}/${id}`), "error", r.reason);
     flash(BACK, "ok", `${p?.code ?? "Project"} deleted.`);
+  });
+}
+
+/** The project's onboarding set-up (what accepted experts see on their project page). */
+export async function saveOnboardingForm(fd: FormData) {
+  const id = str(fd, "projectId");
+  await bounce(`${BACK}/${id}`, async () => {
+    const user = await authorizeIn("projects", "projects.manage");
+    const db = await getDb();
+    const back = returnPath(fd, `${BACK}/${id}?tab=onboarding`);
+    const r = await saveOnboardingSetup(db, user, id, { startDate: str(fd, "startDate"), lead: str(fd, "lead"), channelUrl: str(fd, "channelUrl"), guidelinesUrl: str(fd, "guidelinesUrl"), welcome: str(fd, "welcome"), steps: str(fd, "steps") });
+    if (!r.ok) flash(back, "error", r.reason);
+    flash(back, "ok", "Onboarding saved.", { edit: null });
+  });
+}
+
+/** Marks one onboarding step done (or not) for the ticked people. */
+export async function markOnboardingForm(fd: FormData) {
+  const id = str(fd, "projectId");
+  await bounce(`${BACK}/${id}`, async () => {
+    const user = await authorizeIn("projects", "projects.manage");
+    const db = await getDb();
+    const back = returnPath(fd, `${BACK}/${id}?tab=onboarding`);
+    const r = await markOnboardingStep(db, user, id, { applicationIds: fd.getAll("app").map(String), step: str(fd, "step"), done: str(fd, "done") !== "no", date: str(fd, "date") || null });
+    if (!r.ok) flash(back, "error", r.reason);
+    flash(back, "ok", `${r.n} ${r.n === 1 ? "person" : "people"} updated.`);
   });
 }

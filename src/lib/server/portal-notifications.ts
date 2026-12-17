@@ -46,9 +46,11 @@ export function applicationEvent(a: { id: string; title: string; stage: string; 
   if (bucket === "offer") {
     if (a.stage === "selected") return { ...base, kind: "offer", title: `You've been selected: ${a.title}`, body: "Open the offer to accept it.", href: `/me/offers/${a.id}` };
     if (a.stage === "documents") return { ...base, kind: "offer", title: `Documents ready: ${a.title}`, body: "Sign them to accept the offer.", href: `/me/offers/${a.id}` };
-    return { ...base, kind: "offer", title: `Offer accepted: ${a.title}`, body: "We'll confirm your start date by email.", href: `/me/offers/${a.id}` };
   }
-  if (bucket === "project") return { ...base, kind: "offer", title: `Work has started: ${a.title}`, href: `/me/offers/${a.id}` };
+  if (bucket === "project") {
+    if (a.stage === "signed") return { ...base, kind: "offer", title: `Offer accepted: ${a.title}`, body: "Your project and its onboarding steps are under Projects.", href: `/me/offers/${a.id}` };
+    return { ...base, kind: "offer", title: `Work has started: ${a.title}`, href: `/me/offers/${a.id}` };
+  }
   return { ...base, kind: "application", title: `Application update: ${a.title}`, body: a.statusLabel, href: `/me/applications/${a.id}` };
 }
 

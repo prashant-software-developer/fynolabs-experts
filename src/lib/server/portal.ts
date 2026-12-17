@@ -230,10 +230,11 @@ export function expertStatusLabel(stage: string | null | undefined, status: stri
 export type HomeBucket = "offer" | "project" | "applied" | "past";
 export function bucketOf(a: { stage: string; status: string }): HomeBucket {
   if (a.status === "withdrawn" || a.stage === "rejected" || a.stage === "ended") return "past";
-  // An offer stays an offer until the work starts (1 Dec 2026, Prashant: "once started it will go on
-  // project"): selected, documents sent and signed (accepted) are offers; active is a project.
-  if (a.stage === "selected" || a.stage === "documents" || a.stage === "signed") return "offer";
-  if (a.stage === "active") return "project";
+  // An accepted offer is a project (17 Dec 2026, Prashant: "when offer is accepted respective project to
+  // be created and in that project all onboarding details"; replaces 1 Dec's "offer until work starts"):
+  // selected and documents sent are offers; signed (accepted, onboarding) and active are projects.
+  if (a.stage === "selected" || a.stage === "documents") return "offer";
+  if (a.stage === "signed" || a.stage === "active") return "project";
   return "applied";
 }
 

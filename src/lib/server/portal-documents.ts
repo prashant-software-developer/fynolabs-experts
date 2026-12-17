@@ -1070,6 +1070,14 @@ async function writeSigned(db: DB, expertId: string, doc: PortalDocument, patch:
 async function recordSigning(db: DB, expertId: string, id: string, doc: PortalDocument, method: "typed" | "upload") {
   await addTimeline(db, { expertId, kind: "document", summary: `${doc.title}: ${method === "upload" ? "signed copy uploaded" : "signed"} in the portal`, by: PORTAL_EMAIL });
   await logActivity(db, { entityType: "expert", entityId: expertId, actor: PORTAL_ACTOR, action: "document_signed", detail: { documentId: id, templateId: doc.templateId, method } });
+  // The last document of an offer accepts it: Signed, the role's project, onboarding starts (17 Dec 2026).
+  // A problem here never undoes the signature; the team can still move the stage by hand.
+  try {
+    const { acceptReadyOffers } = await import("./onboarding");
+    await acceptReadyOffers(db, expertId);
+  } catch (e) {
+    console.error("accepting offers after signing failed", e);
+  }
 }
 
 export type SignInput = {
