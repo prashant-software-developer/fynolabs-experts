@@ -85,13 +85,14 @@ export default async function DashboardPage() {
       <Stack>
         <StatGrid columns={4}>
           <Stat label="Experts" value={n(k.experts)} hint={`${n(d.byStatus.bench ?? 0)} on the bench`} href={people ? "/admin/experts" : undefined} />
-          <Stat label="New to review" value={n(k.newToReview)} hint="Applicants" href={people ? "/admin/experts?status=applicant" : undefined} />
-          <Stat label="In a job pipeline" value={n(k.inJobPipeline)} hint="Not ended or rejected" href={people ? "/admin/experts?layout=pipelines" : undefined} />
-          <Stat label="Active experts" value={n(k.activeExperts)} hint="Placed" href={people ? "/admin/experts?status=placed" : undefined} />
-          <Stat label="Jobs taking applications" value={n(liveJobs.length)} hint={newApplicants ? `${n(newApplicants)} new applicants` : "No new applicants"} href={open["posted-jobs"] ? "/admin/jobs" : undefined} />
+          <Stat label="New to review" value={n(k.newToReview)} hint="Applications at Applied, not handled" href={people ? "/admin/experts?stage=new" : undefined} />
+          <Stat label="In a job pipeline" value={n(k.inJobPipelinePeople)} hint={`${n(k.inJobPipeline)} applications, not ended or rejected`} href={people ? "/admin/experts?layout=pipelines" : undefined} />
+          <Stat label="Active experts" value={n(k.activeExperts)} hint="Working on a project (stage Active)" href={people ? "/admin/experts?stage=active" : undefined} />
+          <Stat label="Jobs taking applications" value={n(liveJobs.length)} hint={newApplicants ? `${n(newApplicants)} applications at Applied on them` : "No new applicants"} href={open["posted-jobs"] ? "/admin/jobs" : undefined} />
+          <Stat label="Offers out" value={n(k.offersOut)} hint="Selected or documents sent" href={people ? "/admin/experts?stage=documents" : undefined} />
+          <Stat label="Accepted" value={n(k.accepted)} hint="Signed: onboarding" href={people ? "/admin/experts?stage=signed" : undefined} />
+          <Stat label="Waiting on partners" value={n(d.waiting.length)} hint="Requirements: submitted, no answer" href="/admin/submissions?status=waiting" />
           <Stat label="Open slots" value={n(openSlots)} hint={`${d.openReqs.length} open requirements`} href="/admin/requirements" />
-          <Stat label="Waiting on partners" value={n(d.waiting.length)} hint="Submitted, no answer" href="/admin/submissions?status=waiting" />
-          <Stat label="Active placements" value={n(d.active.length)} href="/admin/placements?status=active" />
           <Stat label="Platforms" value={n(k.platforms)} href={open.platforms ? "/admin/platforms" : undefined} />
           <Stat label="Open messages" value={n(k.openMessages)} href={open.messages ? "/admin/messages?tab=open" : undefined} />
           <Stat label="Referrals sent" value={n(k.referrals)} href={open["send-referrals"] ? "/admin/referrals" : undefined} />

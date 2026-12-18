@@ -1,6 +1,6 @@
 // The dashboard's CRM and operations numbers (FynoLabs Admin.tsx): companies by stage, next steps
 // due, applications by stage and per day, today's calendar, open messages, visitors.
-import { and, count, eq, gte, isNotNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, count, eq, gte, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { applications, contacts, experts, messages, partners, platforms, referrals } from "@/db/schema";
 import { COMPANY_STAGES, PIPELINE_STAGES } from "@/lib/constants";
@@ -77,13 +77,18 @@ export function referralSeries(rows: { at: Date; platform: string | null }[], st
 export async function dashboardKpis(db: DB, today: string) {
   const start30 = addDays(today, -29);
   const since = new Date(`${start30}T00:00:00Z`);
-  const [[ex], [applicants], [active], [plat], [refs], pipes, apps30, msgs30, refs30, openMsgs, visitors] = await Promise.all([
+  // The pipeline tiles count from applications, the same numbers as the pipeline and project pages
+  // (19 Dec 2026, Prashant: "numbers not matching"): people = different experts, apps = applications.
+  const [[ex], [toReview], [active], [plat], [refs], pipes, apps30, msgs30, refs30, openMsgs, visitors] = await Promise.all([
     db.select({ n: count() }).from(experts),
-    db.select({ n: count() }).from(experts).where(eq(experts.status, "applicant")),
-    db.select({ n: count() }).from(experts).where(eq(experts.status, "placed")),
+    db.select({ n: count() }).from(applications).where(and(eq(applications.stage, "new"), isNull(applications.handledAt))),
+    db.select({ n: sql<number>`count(distinct ${applications.expertId})`.mapWith(Number) }).from(applications).where(eq(applications.stage, "active")),
     db.select({ n: count() }).from(platforms),
     db.select({ n: count() }).from(referrals),
-    db.select({ n: count() }).from(applications).where(notInArray(applications.stage, ["rejected", "ended"])),
+    db
+      .select({ n: count(), people: sql<number>`count(distinct ${applications.expertId})`.mapWith(Number), offers: sql<number>`count(*) filter (where ${applications.stage} in ('selected','documents'))`.mapWith(Number), accepted: sql<number>`count(*) filter (where ${applications.stage} = 'signed')`.mapWith(Number) })
+      .from(applications)
+      .where(notInArray(applications.stage, ["rejected", "ended"])),
     db.select({ at: applications.createdAt }).from(applications).where(gte(applications.createdAt, since)),
     db.select({ at: messages.createdAt }).from(messages).where(gte(messages.createdAt, since)),
     db.select({ at: referrals.sentAt, platform: sql<string | null>`coalesce((select p.name from hub.platforms p where p.id = ${referrals.platformId}), ${referrals.platform})` }).from(referrals).where(gte(referrals.sentAt, since)),
@@ -95,8 +100,11 @@ export async function dashboardKpis(db: DB, today: string) {
   const refSeries = referralSeries(refs30.map((r) => ({ at: r.at, platform: r.platform })), start30, today);
   return {
     experts: Number(ex?.n ?? 0),
-    newToReview: Number(applicants?.n ?? 0),
+    newToReview: Number(toReview?.n ?? 0),
     inJobPipeline: Number(pipes[0]?.n ?? 0),
+    inJobPipelinePeople: Number(pipes[0]?.people ?? 0),
+    offersOut: Number(pipes[0]?.offers ?? 0),
+    accepted: Number(pipes[0]?.accepted ?? 0),
     activeExperts: Number(active?.n ?? 0),
     platforms: Number(plat?.n ?? 0),
     openMessages: openMsgs,
