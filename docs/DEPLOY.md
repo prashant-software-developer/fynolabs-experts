@@ -277,3 +277,7 @@ Everything is in three schemas: `hub` (the app), `engine_copy` (the replica of E
 - After deploying, run `Discord - register verify commands.bat` once so Discord shows /help.
 - Then lock #help so only threads take messages: Expert role → Send Messages ✗, Create Public/Private Threads ✗, Send Messages in Threads ✓.
 - Bot posts: JSON files in `FynoLabs/Company/Discord bot/outbox` → `Discord - post updates.bat` (`scripts/discord-post.ts`); sent files move to `sent/`, log in `discord_post.log`.
+
+## Form intake key (19 Dec 2026)
+
+`INTAKE_KEY` (Vercel → fynolabs-experts → Environment Variables, Production, Sensitive) must equal the `INTAKE_KEY` script property of the Drive tools Apps Script (Project settings → Script properties). The value lives in `FynoLabs/.env` only. Without it the endpoint answers 401 and the script skips the intake.

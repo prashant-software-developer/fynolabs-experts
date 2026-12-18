@@ -108,7 +108,7 @@ export function accessFor(pathname: string, who: Who, flags: Flags = {}): Access
   }
   // Discord's interactions endpoint: Discord signs every request, and the route checks the signature.
   // The one-click unsubscribe endpoint: mail apps POST to it; the token in the link is the proof.
-  if (PUBLIC_EXACT.has(p) || p === "/jobs" || PUBLIC_PREFIX.some((x) => p.startsWith(x)) || isApplyEndpoint(p) || p === "/api/discord/interactions" || p === "/api/unsubscribe") return { kind: "next" };
+  if (PUBLIC_EXACT.has(p) || p === "/jobs" || PUBLIC_PREFIX.some((x) => p.startsWith(x)) || isApplyEndpoint(p) || p === "/api/discord/interactions" || p === "/api/unsubscribe" || p === "/api/intake/forms") return { kind: "next" };
   if (p === "/account/password") return signedIn ? { kind: "next" } : { kind: "signin", to: "/signin" };
   if (p === "/me" || p.startsWith("/me/") || p === "/api/me" || p.startsWith("/api/me/")) {
     if (who === "guest") return p.startsWith("/api/") ? { kind: "unauthorized" } : { kind: "signin", to: "/signin" };
